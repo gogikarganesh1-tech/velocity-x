@@ -108,6 +108,12 @@ export function makeCar(spec={},custom={}) {
   const low=lowMesh(index,paint,rim),lod=new THREE.LOD();lod.addLevel(low.g,0);group.add(lod);
   const wing=custom.spoiler===undefined ? index>=7 : Boolean(custom.spoiler);low.wing.visible=wing;
   const state={index,low,lod,paint,rim,glazing,hex:new THREE.Color(hex),wing,kit:finite(custom.bodyKit),exhaust:addExhaust(group),axles:[],spins:[],doors:[],doorFrac:0,wheelAngle:0,damage:-1,closed:false,high:null};
+  if(custom.ghost){
+    state.ghostMaterial=new THREE.MeshBasicMaterial({
+      color:'#d8a3ff',transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide
+    });
+    low.g.traverse(n=>{if(n.isMesh){n.material=state.ghostMaterial;n.castShadow=false}});
+  }
   if(custom.neon) {
     const material=new THREE.MeshBasicMaterial({color:legitimateColor(custom.neon,'#33dfff'),transparent:true,opacity:.26,depthWrite:false});
     const g=asset('underlight',()=>new THREE.CircleGeometry(1,28));
@@ -128,7 +134,8 @@ export function makeCar(spec={},custom={}) {
       if(n.name==='wing')n.visible=state.wing;
       if(n.name==='aero')n.visible=state.kit>0;
       if(!n.isMesh)return;
-      n.castShadow=true;n.receiveShadow=true;
+      n.castShadow=!state.ghostMaterial;n.receiveShadow=!state.ghostMaterial;
+      if(state.ghostMaterial){n.material=state.ghostMaterial;return}
       const customized=mat=>mat.name==='vx_paint'?paint:mat.name==='vx_rim'?rim:mat.name==='vx_glass'?glazing:mat;
       n.material=Array.isArray(n.material)?n.material.map(customized):customized(n.material);
     });
@@ -162,5 +169,5 @@ export function updateCarVisual(group,telemetry={},dt=1/60) {
 export function disposeCar(group) {
   const s=group?.userData.vehicle;
   if(!s||s.closed)return;
-  s.closed=true;group.removeFromParent();s.paint.dispose();s.rim.dispose();s.glazing.dispose();s.glow?.dispose();group.clear();
+  s.closed=true;group.removeFromParent();s.paint.dispose();s.rim.dispose();s.glazing.dispose();s.ghostMaterial?.dispose();s.glow?.dispose();group.clear();
 }

@@ -134,8 +134,8 @@ export class Visuals{
    updateCarVisual(m,{speed:q.b.velocity.z,steer:local?sim.steer:0,drift:local&&sim.drifting,boost:local&&!!sim.boost,damage:local?sim.damage:0,time:this.age},dt);
    if(m.userData.siren)m.userData.siren.material.color.setHex(Math.floor(this.age*8)%2?0x2675ff:0xff3b38)
   }
-  for(const peer of peers){let m=this.peers.get(peer.id);if(!m){m=makeCar(CARS[peer.model||0]||CARS[0]);this.scene.add(m);this.peers.set(peer.id,m)}
-   const p=this.track.sample(peer.s);m.position.set(p.x+Math.cos(p.heading)*peer.lane,p.y+.03,p.z-Math.sin(p.heading)*peer.lane);m.rotation.y=p.heading;m.visible=true;updateCarVisual(m,{speed:peer.speed,time:this.age},dt)}
+  for(const peer of peers){let m=this.peers.get(peer.id);if(!m){m=makeCar(CARS[peer.model||0]||CARS[0],{ghost:peer.ghost});this.scene.add(m);this.peers.set(peer.id,m)}
+   const p=this.track.sample(peer.s);m.position.set(p.x+Math.cos(p.heading)*peer.lane,p.y+.03+(peer.height||0)+(peer.ghost?(this.track.surfaceOffset?.(peer.s,peer.lane)||0):0),p.z-Math.sin(p.heading)*peer.lane);m.rotation.y=p.heading+(peer.skid||0);m.visible=true;updateCarVisual(m,{speed:peer.speed,time:this.age},dt)}
   for(const [id,m] of this.peers)if(!peers.some(v=>v.id===id))m.visible=false;
   const p=playerPose||sim.pose(),h=p.heading,k=record?3:this.cameraIndex;
   const front=k===1||k===2,back=k===0?7.3:k===3?9.6:k===2?-1.04:-.24,side=k===3?2.6:0,up=k===0?2.95:k===3?3.35:k===2?.87:1.10;

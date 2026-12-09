@@ -28,6 +28,10 @@ Choose **Start race** on Tokyo Afterdark. For a shorter first event, select **Cl
 | Touch | Rotate to landscape. Steer with the left thumb and use brake, drift and nitro with the right. Auto-accelerate is enabled initially. |
 | Gamepad | Left stick steers, triggers accelerate and brake, A boosts, X drifts, Y changes camera, View resets and Menu pauses. |
 
+### Time Trial ghost
+
+Choose **Time Trial** and complete two laps. Your fastest run on that circuit is saved on this device. Start another Time Trial on the same circuit to race the translucent purple ghost. The ghost cannot collide with your car.
+
 Tap nitro a second time during the HUD timing window to engage perfect nitro. Start the sequence on a full bar to trigger shockwave. Drifting and slipstreaming restore boost. Angled ramps award barrel rolls, and drifting off a straight ramp initiates a 360.
 
 ## Build and verify
