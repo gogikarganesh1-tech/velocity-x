@@ -4,6 +4,12 @@
 
 Velocity X is an original browser arcade racer. Drive 15 unlockable vehicles across eight circuits, race AI opponents, tune cars in the garage, and progress through an eight-round championship.
 
+## Play on Android and iPhone
+
+Open the browser game with the link above. On Android, use **Chrome → ⋮ → Add to home screen → Install**. On iPhone or iPad, use **Safari → Share → Add to Home Screen**, then enable **Open as Web App** if offered. Rotate your phone to landscape for racing. The touchscreen buttons support steering and nitro together.
+
+The repository also includes Capacitor projects you can generate from the same game files. Run `npm ci` with Node.js 22 or later, then `npm run mobile:android -- --open` for Android Studio or `npm run mobile:ios -- --open` on a Mac with Xcode. See the [mobile build instructions](PACKAGING.md#export-an-android-or-ios-app-with-capacitor).
+
 ## Run on Windows
 
 Extract the ZIP and open PowerShell in the project folder.

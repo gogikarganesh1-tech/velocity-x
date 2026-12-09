@@ -35,32 +35,23 @@ Launch the installed app online once and give its offline downloads time to fini
 
 ## Export an Android or iOS app with Capacitor
 
-Work in a copy of the project. Install Node.js and the platform toolchain for your selected Capacitor release. Android uses Android Studio. Building iOS requires macOS and Xcode.
+The repository includes a pinned Capacitor configuration that bundles `dist/` into both native apps. Install Node.js 22 or newer. Android builds use Android Studio. iOS builds require a Mac with Xcode.
 
-1. In the folder containing `package.json` and `dist`, install the runtime and CLI.
+From the project root, run `npm ci`. Then run the command for your platform:
 
-   ```sh
-   npm install @capacitor/core @capacitor/android
-   npm install --save-dev @capacitor/cli
-   ```
+| Platform | Command |
+| --- | --- |
+| Android | `npm run mobile:android -- --open` |
+| iOS | `npm run mobile:ios -- --open` |
 
-   Substitute `@capacitor/ios` for `@capacitor/android` for an iOS build. Use matching major versions of the Capacitor packages.
+The command creates the platform project on first run and syncs the game on later runs. It opens Android Studio or Xcode when you pass `--open`.
 
-2. Save the following as `capacitor.config.json` beside `package.json`. Choose a unique application identifier before signing.
+- **Android.** Select an emulator or connected Android phone in Android Studio and press **Run**. To distribute, choose **Build → Generate Signed Bundle / APK**. Use APK for direct installation or Android App Bundle for Google Play.
+- **iOS.** Select a simulator or connected iPhone or iPad in Xcode and press **Run**. For an iPhone build, select your signing team. Set orientation preferences in the app target. Use **Product → Archive** to prepare a signed distribution build.
+- The default app ID is `com.gogikarganesh.velocityx`. Set your distribution identifier in `capacitor.config.json` before generating platform projects. Git ignores generated platform folders. Keep them locally if you customize the native project.
+- Re-run the platform command after editing `dist/`. On a physical device, verify landscape, offline play, steering and nitro together, sound, and pause/resume.
 
-   ```json
-   {
-     "appId": "com.example.velocityx",
-     "appName": "Velocity X",
-     "webDir": "dist"
-   }
-   ```
-
-3. For **Android**, run `npx cap add android`, `npx cap sync android`, then `npx cap open android`. Select a device in Android Studio and press **Run**. For distribution choose **Build → Generate Signed Bundle / APK**. Use an APK for direct installation or an Android App Bundle for Google Play.
-4. For **iOS**, run `npx cap add ios`, `npx cap sync ios`, then `npx cap open ios`. Set the bundle identifier, signing team and landscape orientations in Xcode. Choose an iPhone or iPad and run the app. For distribution use **Product → Archive**, then **Distribute App** in Organizer with the appropriate signing identity.
-5. After editing `dist`, repeat `npx cap sync android` or `npx cap sync ios`. The native package includes those assets. Test offline launch, steering and nitro together, sound, interruptions and resume on each device.
-
-[Capacitor setup](https://capacitorjs.com/docs/getting-started) · [Development environment](https://capacitorjs.com/docs/getting-started/environment-setup) · [Android signing](https://developer.android.com/studio/publish/app-signing) · [Xcode distribution](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases/)
+[Capacitor v8 development environment](https://capacitorjs.com/docs/v8/getting-started/environment-setup) · [Android signing](https://developer.android.com/studio/publish/app-signing) · [Xcode distribution](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases/)
 
 ## Export a portable Windows executable
 
