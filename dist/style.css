@@ -14,3 +14,80 @@
  .touch-ui .gauge,.touch-ui .mapbox{bottom:calc(68px + env(safe-area-inset-bottom))}
  .touch-ui .drivebtn{min-width:44px;min-height:44px}
 }
+
+/* Race setup and vehicle selection */
+:root {
+  --bg:#090d13;
+  --panel:#111923;
+  --line:#2b3b4a;
+  --orange:#ff7542;
+  --cyan:#6fe4ec;
+}
+body {background:radial-gradient(ellipse at 80% 0%,#142533 0%,transparent 44rem),var(--bg)}
+#top {background:#0b111a;border-color:#263644}
+.wrap {padding-top:clamp(17px,3.3vw,42px)}
+.race-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(215px,26%);gap:16px}
+.hero {min-height:clamp(360px,38vw,540px);align-items:flex-end;border-color:#3f5668;background:#111d28}
+.hero-bg {background-position:63% center}
+.hero:after {background:linear-gradient(90deg,#070d15ea,transparent 86%),linear-gradient(0deg,#080e18f0,transparent 85%)}
+.herocopy {max-width:78%;padding:clamp(22px,3.2vw,48px);padding-bottom:48px}
+.hero h1 {font-size:clamp(62px,8.6vw,142px);line-height:.81;margin:13px 0 24px;max-width:8ch;text-wrap:balance}
+.hero .primary {box-shadow:0 5px 28px #ff642e38}
+.hero .actions {margin-top:24px}
+.pager {bottom:12px}
+.race-sidebar {display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1.25fr);gap:16px}
+.setup-card {position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-start;flex-direction:column;gap:7px;text-align:left;padding:clamp(13px,1.55vw,24px);border:1px solid var(--line);border-radius:8px;background:linear-gradient(145deg,#1b2d3d,#101722 74%)}
+.setup-card strong {display:flex;align-items:center;gap:8px;font:italic 800 clamp(27px,3vw,47px)/.95 var(--display);text-transform:uppercase}
+.setup-card strong svg {color:var(--orange)}
+.setup-card>span:not(.glabel) {color:#c5d0dc;font-size:13px}
+.setup-card .setup-link {display:flex;gap:6px;align-items:center;margin-top:auto;padding-top:8px;font-weight:700;color:#eff9ff}
+.setup-car {background:radial-gradient(ellipse at 72% 53%,#344c5e,#14212f 67%)}
+.setup-car img {width:100%;height:100%;min-height:0;flex:1;object-fit:contain;filter:drop-shadow(0 12px 12px #0009)}
+.tracks {gap:14px}
+.track {background:linear-gradient(#152432,#111923);transition:border-color .15s}
+.track:hover,.setup-card:hover,.modecard:hover,.fleet button:hover {border-color:var(--cyan)}
+.thumb {aspect-ratio:1.8}
+.cardname {font-size:clamp(21px,2.15vw,33px)}
+#garage {background:#0a111b}
+.garagegrid {grid-template-columns:minmax(0,2.1fr) minmax(260px,1fr)}
+.garagebox {min-height:clamp(340px,38vw,580px)}
+.garagecap {top:24px;left:25px}
+.modelname {font-size:clamp(38px,5vw,74px);text-shadow:0 3px 18px #070d13}
+.fleet button {min-width:0;padding:8px 10px 10px;background:radial-gradient(ellipse at 55% 28%,#293b4d,#111923 80%)}
+.fleet img {display:block;width:100%;aspect-ratio:2;object-fit:contain;filter:drop-shadow(0 8px 6px #070b10)}
+.fleet strong {display:block;font:italic 800 25px/1 var(--display)}
+.modegrid {grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.modecard {min-height:126px;padding:16px;background:linear-gradient(145deg,#1b2c3b,#111923)}
+.modecard.chosen {box-shadow:inset 3px 0 var(--orange)}
+.online-card {background:linear-gradient(145deg,#174153,#14232d)}
+.hudchip,.gauge,.mapbox {background:#0a1420df;border-color:#65869888}
+.hudchip b,.speed {color:#e6faff;text-shadow:0 0 15px #62c8ff5c}
+.gauge {border-bottom:3px solid var(--cyan)}
+@media(max-width:800px) {
+  .race-layout {grid-template-columns:minmax(0,1fr) 185px;gap:10px}
+  .race-sidebar {gap:10px}
+  .garagegrid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px) {
+  .race-layout {grid-template-columns:minmax(0,1fr)}
+  .race-sidebar {grid-template-columns:1fr 1fr;grid-template-rows:auto}
+  .setup-card {min-height:138px}
+  .setup-car img {position:absolute;right:0;bottom:17px;width:97px;height:64px;z-index:-1}
+  .hero {min-height:340px}
+  .hero h1 {font-size:clamp(56px,14vw,83px)}
+  .modegrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .modecard {min-height:116px;padding:10px}
+  #top {padding-left:max(var(--pad),env(safe-area-inset-left));padding-right:max(var(--pad),env(safe-area-inset-right))}
+}
+@media(max-width:375px) {
+  #top {gap:4px}
+  .mark {display:none}
+  .navitem {padding:0 5px}
+}
+@media(max-height:520px) and (orientation:landscape) {
+  .hero {min-height:280px}
+  .hero h1 {font-size:65px}
+  .herocopy {padding:24px 24px 36px}
+}
+.daily-card {display:grid;grid-template-columns:1fr minmax(90px,180px);align-items:center;gap:10px;margin-top:18px}
+.daily-card h3 {margin:3px 0}

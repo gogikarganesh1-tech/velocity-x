@@ -70,12 +70,57 @@ function lowMesh(index,paint,rim,tail) {
   g.add(wing);
   return {g,wing,wheelGroups};
 }
+// Detail lives on the cached near model and shares geometry across the fleet.
+function addCockpit(model,index){
+  const cabin=new THREE.Group();
+  cabin.name='cockpit_detail';
+  const trim=fixed('cabin','#282b33',.12,.73);
+  const leather=fixed('leather','#464750',.04,.82);
+  const screen=fixed('display','#89d7ec',0,0,true);
+  const seat=asset('seat',()=>new THREE.CapsuleGeometry(.19,.13,4,12));
+  const steering=asset('steering',()=>new THREE.TorusGeometry(.105,.014,8,24));
+  const offset=(index%3-1)*.095+Math.floor(index/3)*.025;
+  for(const x of [-.28,.28]){
+    part(cabin,box(),leather,x,.695,-.24+offset,.35,.07,.39);
+    const back=part(cabin,seat,leather,x,.81,-.39+offset,.9,.63,.24);
+    back.rotation.x=-.23;
+    part(cabin,box(),trim,x,.978,-.44+offset,.19,.108,.12);
+  }
+  part(cabin,box(),trim,0,.82,.31+offset,1.07,.11,.22);
+  part(cabin,box(),leather,0,.747,-.033+offset,.15,.10,.61);
+  part(cabin,steering,trim,-.28,.86,.14+offset).rotation.x=.22;
+  part(cabin,box(),trim,-.28,.86,.14+offset,.19,.026,.021);
+  part(cabin,box(),screen,-.28,.895,.285+offset,.14,.030,.012);
+  model.add(cabin);
+}
+
+function contactShadow(){
+  const texture=asset('contact-shadow-texture',()=>{
+    const size=32,pixels=new Uint8Array(size*size*4);
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const radius=Math.hypot((x+.5)/size*2-1,(y+.5)/size*2-1);
+      pixels[(y*size+x)*4+3]=Math.round(255*Math.max(0,1-radius*radius)**2);
+    }
+    const map=new THREE.DataTexture(pixels,size,size);
+    map.magFilter=THREE.LinearFilter;map.needsUpdate=true;
+    return map;
+  });
+  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,opacity:.73,polygonOffset:true,polygonOffsetFactor:-2});
+  const shadow=new THREE.Mesh(asset('shadow-plane',()=>new THREE.PlaneGeometry(2.9,5.2)),material);
+  shadow.name='contact_shadow';
+  shadow.rotation.x=-Math.PI/2;
+  shadow.position.y=.012;
+  return shadow;
+}
+
 async function template(index) {
   if(!templates.has(index)){
     const path='../assets/models/vx-'+String(index+1).padStart(2,'0')+'.glb';
     const promise=(async()=>{
       loader ||= import('../vendor/GLTFLoader.js').then(({GLTFLoader})=>new GLTFLoader());
-      return (await (await loader).loadAsync(new URL(path,import.meta.url).href)).scene;
+      const model=(await (await loader).loadAsync(new URL(path,import.meta.url).href)).scene;
+      addCockpit(model,index);
+      return model;
     })();
     templates.set(index,promise);promise.catch(()=>templates.delete(index));
   }
@@ -104,12 +149,16 @@ export function makeCar(spec={},custom={}) {
   const hex=legitimateColor(custom.paint,legitimateColor(spec.color,PAINTS[index])),rimHex=ALLOYS[Math.max(0,Math.min(2,Math.floor(finite(custom.wheels))))];
   const finish=Math.floor(index/3);
   const paint=new THREE.MeshPhysicalMaterial({color:hex,metalness:.44+finish*.055,roughness:.23,clearcoat:1,clearcoatRoughness:.10,envMapIntensity:1.45,side:THREE.DoubleSide});
-  const glazing=new THREE.MeshPhysicalMaterial({color:'#233346',metalness:.38,roughness:.13,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.5,side:THREE.DoubleSide});
+  const glazing=new THREE.MeshPhysicalMaterial({color:'#507089',metalness:.30,roughness:.12,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.35,side:THREE.FrontSide,transparent:true,opacity:.52,depthWrite:false});
   const rim=new THREE.MeshStandardMaterial({color:rimHex,metalness:.73,roughness:.29,side:THREE.DoubleSide});
   const tail=new THREE.MeshStandardMaterial({color:'#5f1023',emissive:'#ff193a',emissiveIntensity:.85,roughness:.25});
   const low=lowMesh(index,paint,rim,tail),lod=new THREE.LOD();lod.addLevel(low.g,0);group.add(lod);
   const wing=custom.spoiler===undefined ? index>=7 : Boolean(custom.spoiler);low.wing.visible=wing;
   const state={index,low,lod,paint,rim,glazing,tail,hex:new THREE.Color(hex),wing,kit:finite(custom.bodyKit),exhaust:addExhaust(group),axles:[],spins:[],doors:[],doorFrac:0,wheelAngle:0,damage:-1,closed:false,high:null};
+  if(!custom.ghost){
+    state.shadow=contactShadow();
+    group.add(state.shadow);
+  }
   if(custom.ghost){
     state.ghostMaterial=new THREE.MeshBasicMaterial({
       color:'#d8a3ff',transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide
@@ -135,15 +184,17 @@ export function makeCar(spec={},custom={}) {
       if(n.name.startsWith('axle_F'))state.axles.push(n);
       if(n.name==='wing')n.visible=state.wing;
       if(n.name==='aero')n.visible=state.kit>0;
+      if(n.name==='cockpit_detail'&&state.ghostMaterial)n.visible=false;
       if(!n.isMesh)return;
       n.castShadow=!state.ghostMaterial;n.receiveShadow=!state.ghostMaterial;
       if(state.ghostMaterial){n.material=state.ghostMaterial;return}
       const customized=mat=>mat.name==='vx_paint'?paint:mat.name==='vx_rim'?rim:mat.name==='vx_glass'?glazing:mat.name==='vx_tail'?tail:mat;
       n.material=Array.isArray(n.material)?n.material.map(customized):customized(n.material);
+      if(n.material===glazing)n.castShadow=false;
     });
     state.high=high;
     // Keep near and distant representations in separate LOD slots.
-    lod.remove(low.g);lod.levels.length=0;lod.addLevel(high,0);lod.addLevel(low.g,53);
+    lod.remove(low.g);lod.levels.length=0;lod.addLevel(high,0);lod.addLevel(low.g,custom.showroom?Infinity:48);
     return true;
   }).catch(()=>false);
   return group;
@@ -165,6 +216,11 @@ export function updateCarVisual(group,telemetry={},dt=1/60) {
     s.damage=damage;s.paint.color.copy(s.hex).multiplyScalar(1-damage*.42);s.paint.roughness=.23+.35*damage;s.paint.clearcoat=1-.76*damage;
     if(s.high){const body=s.high.getObjectByName('coachwork');if(body){body.scale.z=1-damage*.035;body.rotation.z=damage*.007}}
   }
+  if(s.shadow){
+    const height=Math.max(0,finite(telemetry.height));
+    s.shadow.position.y=.012-height;
+    s.shadow.material.opacity=.73/(1+height*1.5);
+  }
   s.tail.emissiveIntensity=telemetry.brake?3.2:.85;
   s.exhaust.visible=Boolean(telemetry.boost);
   if(s.exhaust.visible){const pulse=.90+.12*Math.sin(elapsed*46);s.exhaust.scale.set(1,pulse,pulse);s.exhaust.position.z=-2.05*(1-pulse)}
@@ -172,5 +228,5 @@ export function updateCarVisual(group,telemetry={},dt=1/60) {
 export function disposeCar(group) {
   const s=group?.userData.vehicle;
   if(!s||s.closed)return;
-  s.closed=true;group.removeFromParent();s.paint.dispose();s.rim.dispose();s.glazing.dispose();s.tail.dispose();s.ghostMaterial?.dispose();s.glow?.dispose();group.clear();
+  s.closed=true;group.removeFromParent();s.paint.dispose();s.rim.dispose();s.glazing.dispose();s.tail.dispose();s.shadow?.material.dispose();s.ghostMaterial?.dispose();s.glow?.dispose();group.clear();
 }

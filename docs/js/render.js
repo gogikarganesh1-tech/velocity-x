@@ -17,12 +17,13 @@ function glRenderer(){
  }catch{return null}
 }
 function studio(scene){
- scene.background=new T.Color('#1c2730');scene.fog=new T.FogExp2('#22343c',.056);
+ scene.background=new T.Color('#0b121d');scene.fog=new T.FogExp2('#132337',.041);
  scene.add(new T.HemisphereLight(0xe1f4ff,0xa2adb2,1.48));
- for(const [col,x,y,z,power] of [[0xffd3a5,-3,3,4,2.7],[0x78dafa,3,3,-3,2.35],[0xfffffc,-1,5,-1,1.9]]){const l=new T.DirectionalLight(col,power);l.position.set(x,y,z);scene.add(l)}
- const podium=new T.Mesh(new T.CylinderGeometry(3.1,3.16,.115,72),new T.MeshStandardMaterial({color:'#38444f',metalness:.48,roughness:.39}));podium.position.y=-.067;scene.add(podium);
+ for(const [col,x,y,z,power] of [[0xffe2cc,-3,3,4,2.5],[0x78dafa,3,3,-3,2.6],[0xfffffc,-1,5,-1,1.9]]){const l=new T.DirectionalLight(col,power);l.position.set(x,y,z);scene.add(l)}
+ const podium=new T.Mesh(new T.CylinderGeometry(3.1,3.16,.115,72),new T.MeshStandardMaterial({color:'#252e3a',metalness:.55,roughness:.31}));podium.position.y=-.067;scene.add(podium);
  const ring=new T.Mesh(new T.TorusGeometry(3.05,.010,6,96),new T.MeshBasicMaterial({color:'#55d6e2'}));ring.rotation.x=Math.PI/2;ring.position.y=-.006;scene.add(ring);
- const floor=new T.GridHelper(64,64,0x495b62,0x2f3e47);floor.position.y=-.15;scene.add(floor);
+ const floor=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({color:'#192436',roughness:.71}));
+ floor.rotation.x=-Math.PI/2;floor.position.y=-.127;scene.add(floor);
  const images=Array.from({length:6},(_,i)=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const light=g.createLinearGradient(0,0,0,128);
  light.addColorStop(0,'#111620');light.addColorStop(.4,'#4c626f');light.addColorStop(.78,'#202b39');light.addColorStop(1,'#0b1016');
  g.fillStyle=light;g.fillRect(0,0,128,128);g.fillStyle=i%2===0?'#fff5e1':'#cfeaf7';
@@ -39,7 +40,7 @@ function garageSoftware(g,car,camera,w,h){
  camera.updateMatrixWorld();car.updateMatrixWorld(true);car.traverse(n=>{if(n.isLOD)n.update(camera)});
  const all=[];const w2=w/2,h2=h/2;
  car.traverseVisible(m=>{
-  if(!m.isMesh||!m.geometry)return;const pos=m.geometry.attributes.position,normal=m.geometry.attributes.normal,idx=m.geometry.index;if(!pos)return;
+  if(!m.isMesh||!m.geometry||m.name==='contact_shadow')return;const pos=m.geometry.attributes.position,normal=m.geometry.attributes.normal,idx=m.geometry.index;if(!pos)return;
   const pd=new Array(pos.count),nd=normal?new Array(pos.count):null,normals=normalTransform.getNormalMatrix(m.matrixWorld);
   for(let i=0;i<pos.count;i++){
    PA.fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld).project(camera);pd[i]=[(PA.x+1)*w2,(1-PA.y)*h2,PA.z];
@@ -54,7 +55,7 @@ function garageSoftware(g,car,camera,w,h){
    if(nd){norm.set(nd[ia][0]+nd[ib][0]+nd[ic][0],nd[ia][1]+nd[ib][1]+nd[ic][1],nd[ia][2]+nd[ib][2]+nd[ic][2]).normalize()}
    else{worldA.fromBufferAttribute(pos,ia).applyMatrix4(m.matrixWorld);worldB.fromBufferAttribute(pos,ib).applyMatrix4(m.matrixWorld);worldC.fromBufferAttribute(pos,ic).applyMatrix4(m.matrixWorld);norm.copy(worldB).sub(worldA).cross(worldC.sub(worldA)).normalize()}
    const diffuse=emission?1.05:.62+.30*Math.max(0,norm.y)+.42*Math.max(0,norm.dot(sun)),stripe=emission?3:metal*(7+42*Math.pow(Math.max(0,Math.abs(norm.z*.33+norm.x*.79+norm.y*.6)),8));
-   const rgb='rgb('+Math.min(255,R*diffuse+stripe|0)+','+Math.min(255,G*diffuse+stripe*1.10|0)+','+Math.min(255,B*diffuse+stripe*1.17|0)+')';
+   const rgb='rgba('+Math.min(255,R*diffuse+stripe|0)+','+Math.min(255,G*diffuse+stripe*1.10|0)+','+Math.min(255,B*diffuse+stripe*1.17|0)+','+(mat.transparent?mat.opacity:1)+')';
    all.push([a,b,c,rgb,a[2]+b[2]+c[2]]);
   }
  });
@@ -86,14 +87,14 @@ export class Visuals{
   this.scene=null;this.kind=null;this.roadCanvas=null;this.canvas.onpointerdown=this.canvas.onpointermove=this.canvas.onpointerup=this.canvas.onpointercancel=null;this.canvas.remove();this.host=null}
  garage(host,spec,custom={},settings={},mini=false){
   this.clean();this.kind='garage';this.mini=mini;this.setQuality(settings);this.scene=new T.Scene();if(this.renderer)studio(this.scene);
-  this.car=makeCar(spec,custom);this.cars.push(this.car);this.scene.add(this.car);this.mount(host);this.angle=.73;this.doors=false;
+  this.car=makeCar(spec,{...custom,showroom:true});this.cars.push(this.car);this.scene.add(this.car);this.mount(host);this.angle=1.02;this.doors=false;
   this.camera.fov=36;this.camera.updateProjectionMatrix();let last=null;
   this.canvas.onpointerdown=e=>{this.canvas.setPointerCapture?.(e.pointerId);last=e.clientX};
   this.canvas.onpointermove=e=>{if(last!==null){this.angle+=(e.clientX-last)*.014;last=e.clientX}};
   this.canvas.onpointercancel=this.canvas.onpointerup=()=>{last=null};this.frameGarage(0)
  }
- frameGarage(dt){if(this.kind!=='garage'||!this.host?.isConnected)return;this.elapsed+=dt;this.angle+=dt*(this.mini?.11:.16);this.resize();const dist=this.mini?5.9:Math.max(5.4,4.8/this.camera.aspect);
-  this.camera.position.set(Math.sin(this.angle)*dist,1.78,Math.cos(this.angle)*dist);this.camera.lookAt(0,.53,0);updateCarVisual(this.car,{speed:0,doors:this.doors,time:this.elapsed},dt);
+ frameGarage(dt){if(this.kind!=='garage'||!this.host?.isConnected)return;this.elapsed+=dt;this.angle+=dt*(this.mini?.11:.16);this.resize();const dist=this.mini?5.9:Math.max(5.8,6.85/this.camera.aspect);
+  this.camera.position.set(Math.sin(this.angle)*dist,1.43,Math.cos(this.angle)*dist);this.camera.lookAt(0,.53,0);updateCarVisual(this.car,{speed:0,doors:this.doors,time:this.elapsed},dt);
   if(this.renderer)this.renderer.render(this.scene,this.camera);else garageSoftware(this.ctx,this.car,this.camera,this.width,this.height)
  }
  race(host,id,spec,custom={},settings={}){
@@ -131,7 +132,7 @@ export class Visuals{
   for(const q of [...sim.drivers,...sim.traffic]){const m=q.mesh;if(!m)continue;m.visible=q.active!==false;if(!m.visible)continue;const local=q===sim.player,p=local&&record?this.replayPose(record):sim.pose(q);if(local)playerPose=p;
    const phase=local&&!record&&sim.air?clamp(sim.air/sim.airDuration,0,1)*Math.PI*2:0,pitch=Math.atan2(this.track.sample(q.s+3).y-this.track.sample(q.s-3).y,6);
    m.position.set(p.x,p.y+.025,p.z);m.rotation.set(-pitch,p.heading+(local?(record?.k??sim.skid):0)+(local&&sim.trick==='spin'?phase:0),local&&sim.trick==='roll'?phase:0,'YXZ');
-   updateCarVisual(m,{speed:q.b.velocity.z,steer:local?sim.steer:0,brake:local&&sim.braking,drift:local&&sim.drifting,boost:local&&!!sim.boost,damage:local?sim.damage:0,time:this.age},dt);
+   updateCarVisual(m,{speed:q.b.velocity.z,steer:local?sim.steer:0,brake:local&&sim.braking,height:local?(record?.h??sim.height):0,drift:local&&sim.drifting,boost:local&&!!sim.boost,damage:local?sim.damage:0,time:this.age},dt);
    if(m.userData.siren)m.userData.siren.material.color.setHex(Math.floor(this.age*8)%2?0x2675ff:0xff3b38)
   }
   for(const peer of peers){let m=this.peers.get(peer.id);if(!m){m=makeCar(CARS[peer.model||0]||CARS[0],{ghost:peer.ghost});this.scene.add(m);this.peers.set(peer.id,m)}

@@ -4,6 +4,9 @@
 
 Velocity X is an original browser arcade racer. Drive any of 15 vehicles across all eight circuits from your first launch, race AI opponents, tune cars in the garage, and progress through an eight-round championship.
 
+
+Open **Modes** to select any of the eight solo modes immediately. **Multiplayer** is available from the same screen and requires a room server.
+
 ## Play on Android and iPhone
 
 Open the browser game with the link above. On Android, use **Chrome → ⋮ → Add to home screen → Install**. On iPhone or iPad, use **Safari → Share → Add to Home Screen**, then enable **Open as Web App** if offered. Rotate your phone to landscape for racing. The touchscreen buttons support steering and nitro together.
