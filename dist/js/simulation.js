@@ -2,7 +2,7 @@ import {World,Body,Box,Vec3} from '../vendor/cannon-es.js';
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrap=(s,L)=>((s%L)+L)%L,delta=(a,b,L)=>wrap(a-b+L/2,L)-L/2;
 export class Simulation{
  constructor(track,mode,stats,settings,emit=()=>{}){
- Object.assign(this,{track,mode,stats,settings,emit,time:0,nitro:100,drift:0,stunts:0,damage:0,boost:'',boostAge:0,cooldown:0,crashAge:0,height:0,air:0,vertical:0,checkpoint:0,lap:1,nextCut:20,heat:0,done:false,replay:[],recordAt:0,steer:0,skid:0,stuck:0});this.laps=({quick:1,classic:3,career:2,trial:2,multi:2})[mode]||0;
+ Object.assign(this,{track,mode,stats,settings,emit,time:0,nitro:100,drift:0,stunts:0,damage:0,boost:'',boostAge:0,cooldown:0,crashAge:0,height:0,air:0,vertical:0,checkpoint:0,lap:1,nextCut:20,heat:0,done:false,replay:[],recordAt:0,steer:0,braking:false,skid:0,stuck:0});this.laps=({quick:1,classic:3,career:2,trial:2,multi:2})[mode]||0;
  this.world=new World({gravity:new Vec3(0,0,0)});this.world.defaultContactMaterial.restitution=.18;this.world.defaultContactMaterial.friction=.12;
  this.player=this.vehicle('You',-2,0,0);this.drivers=[this.player];this.traffic=[];
  const count=['classic','quick','career','knockout'].includes(mode)?5:mode==='police'?2:0;
@@ -18,6 +18,7 @@ export class Simulation{
  tapNitro(){if(this.done||this.cooldown)return;if(this.boost==='nitro'&&this.boostAge>=.30&&this.boostAge<=.98){this.boost=this.full?'shockwave':'perfect';this.emit(this.boost)}else if(!this.boost&&this.nitro>=12){this.full=this.nitro>91;this.boost='nitro';this.boostAge=0;this.emit('nitro')}}
  result(reason,complete=true){if(this.done)return;this.done=true;const place=this.position;const win=this.mode==='drift'?this.drift>=900:this.mode==='police'?reason==='Escaped':place===1;this.final={reason,complete,place,win,competitive:['quick','classic','career','knockout','multi'].includes(this.mode),time:this.time,drift:Math.floor(this.drift),stunts:this.stunts,mode:this.mode};this.emit('finish',this.final)}
  step(dt,input){if(this.done)return;const p=this.player,b=p.b,tr=this.track,L=tr.length,v=this.speed;this.time+=dt;this.cooldown=Math.max(0,this.cooldown-dt);this.crashAge=Math.max(0,this.crashAge-dt);
+ this.braking=Boolean(input.brake);
  this.steer+=(input.steer-this.steer)*Math.min(1,dt*8);this.drifting=input.drift&&Math.abs(this.steer)>.12&&v>9&&!this.air;
  if(this.boost){this.boostAge+=dt;this.nitro=Math.max(0,this.nitro-dt*(this.boost==='shockwave'?33:19)*66/this.stats.nitro);if(!this.nitro||(this.boostAge>1.15&&!input.nitro&&this.boost==='nitro')){this.boost='';this.cooldown=.3}}
  else this.nitro=clamp(this.nitro+dt*(2.2+(this.drifting?9:0)+(this.drafting?6:0)),0,100);

@@ -47,7 +47,7 @@ function cabin(index) {
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();return g;
   });
 }
-function lowMesh(index,paint,rim) {
+function lowMesh(index,paint,rim,tail) {
   const g=new THREE.Group(),dark=fixed('carbon','#242a32',.28,.59),tire=fixed('tire','#121820',.05,.91),glass=fixed('glass','#42596d',.48,.18);
   glass.side=THREE.DoubleSide;
   part(g,profile(index),paint,0,0,0);part(g,cabin(index),glass,0,0,0);
@@ -60,7 +60,7 @@ function lowMesh(index,paint,rim) {
       part(ax,cylinder(),rim,0,-side*.121,0,.23,.012,.23);wheelGroups.push(wheel);
     }
     const f=part(g,box(),fixed('head','#d0f7ff',0,0,true),side*.55,.487,2.033,.37,.047,.047);f.rotation.z=-side*.14;
-    part(g,box(),fixed('rear','#ff3142',0,0,true),side*.49,.481,-2.02,.49,.046,.04);
+    part(g,box(),tail,side*.49,.481,-2.02,.49,.046,.04);
     part(g,box(),dark,side*.86,.215,0,.13,.07,1.80);
   }
   part(g,box(),dark,0,.251,-2.005,1.66,.144,.13);part(g,box(),dark,0,.233,2.012,1.52,.077,.15);
@@ -102,12 +102,14 @@ function addExhaust(group) {
 export function makeCar(spec={},custom={}) {
   const index=Math.max(0,Math.min(14,Math.floor(finite(spec.modelIndex)))),group=new THREE.Group();
   const hex=legitimateColor(custom.paint,legitimateColor(spec.color,PAINTS[index])),rimHex=ALLOYS[Math.max(0,Math.min(2,Math.floor(finite(custom.wheels))))];
-  const paint=new THREE.MeshPhysicalMaterial({color:hex,metalness:.43,roughness:.29,clearcoat:1,clearcoatRoughness:.14,envMapIntensity:1.25,side:THREE.DoubleSide});
+  const finish=Math.floor(index/3);
+  const paint=new THREE.MeshPhysicalMaterial({color:hex,metalness:.44+finish*.055,roughness:.23,clearcoat:1,clearcoatRoughness:.10,envMapIntensity:1.45,side:THREE.DoubleSide});
   const glazing=new THREE.MeshPhysicalMaterial({color:'#233346',metalness:.38,roughness:.13,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1.5,side:THREE.DoubleSide});
   const rim=new THREE.MeshStandardMaterial({color:rimHex,metalness:.73,roughness:.29,side:THREE.DoubleSide});
-  const low=lowMesh(index,paint,rim),lod=new THREE.LOD();lod.addLevel(low.g,0);group.add(lod);
+  const tail=new THREE.MeshStandardMaterial({color:'#5f1023',emissive:'#ff193a',emissiveIntensity:.85,roughness:.25});
+  const low=lowMesh(index,paint,rim,tail),lod=new THREE.LOD();lod.addLevel(low.g,0);group.add(lod);
   const wing=custom.spoiler===undefined ? index>=7 : Boolean(custom.spoiler);low.wing.visible=wing;
-  const state={index,low,lod,paint,rim,glazing,hex:new THREE.Color(hex),wing,kit:finite(custom.bodyKit),exhaust:addExhaust(group),axles:[],spins:[],doors:[],doorFrac:0,wheelAngle:0,damage:-1,closed:false,high:null};
+  const state={index,low,lod,paint,rim,glazing,tail,hex:new THREE.Color(hex),wing,kit:finite(custom.bodyKit),exhaust:addExhaust(group),axles:[],spins:[],doors:[],doorFrac:0,wheelAngle:0,damage:-1,closed:false,high:null};
   if(custom.ghost){
     state.ghostMaterial=new THREE.MeshBasicMaterial({
       color:'#d8a3ff',transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide
@@ -136,7 +138,7 @@ export function makeCar(spec={},custom={}) {
       if(!n.isMesh)return;
       n.castShadow=!state.ghostMaterial;n.receiveShadow=!state.ghostMaterial;
       if(state.ghostMaterial){n.material=state.ghostMaterial;return}
-      const customized=mat=>mat.name==='vx_paint'?paint:mat.name==='vx_rim'?rim:mat.name==='vx_glass'?glazing:mat;
+      const customized=mat=>mat.name==='vx_paint'?paint:mat.name==='vx_rim'?rim:mat.name==='vx_glass'?glazing:mat.name==='vx_tail'?tail:mat;
       n.material=Array.isArray(n.material)?n.material.map(customized):customized(n.material);
     });
     state.high=high;
@@ -160,14 +162,15 @@ export function updateCarVisual(group,telemetry={},dt=1/60) {
   s.lod.position.y=spring;s.lod.rotation.z+=(finite(telemetry.steer)*Math.min(.047,Math.abs(speed)*.00065)-s.lod.rotation.z)*(1-Math.exp(-5*dt));
   const damage=Math.min(1,Math.max(0,finite(telemetry.damage)));
   if(Math.abs(damage-s.damage)>.015){
-    s.damage=damage;s.paint.color.copy(s.hex).multiplyScalar(1-damage*.42);s.paint.roughness=.29+.35*damage;s.paint.clearcoat=1-.76*damage;
+    s.damage=damage;s.paint.color.copy(s.hex).multiplyScalar(1-damage*.42);s.paint.roughness=.23+.35*damage;s.paint.clearcoat=1-.76*damage;
     if(s.high){const body=s.high.getObjectByName('coachwork');if(body){body.scale.z=1-damage*.035;body.rotation.z=damage*.007}}
   }
+  s.tail.emissiveIntensity=telemetry.brake?3.2:.85;
   s.exhaust.visible=Boolean(telemetry.boost);
   if(s.exhaust.visible){const pulse=.90+.12*Math.sin(elapsed*46);s.exhaust.scale.set(1,pulse,pulse);s.exhaust.position.z=-2.05*(1-pulse)}
 }
 export function disposeCar(group) {
   const s=group?.userData.vehicle;
   if(!s||s.closed)return;
-  s.closed=true;group.removeFromParent();s.paint.dispose();s.rim.dispose();s.glazing.dispose();s.ghostMaterial?.dispose();s.glow?.dispose();group.clear();
+  s.closed=true;group.removeFromParent();s.paint.dispose();s.rim.dispose();s.glazing.dispose();s.tail.dispose();s.ghostMaterial?.dispose();s.glow?.dispose();group.clear();
 }

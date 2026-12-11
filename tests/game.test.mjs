@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {getCourse,TRACKS} from '../dist/js/course-data.js';
 import {Simulation} from '../dist/js/simulation.js';
-import {CARS,defaults,stats,reward} from '../dist/js/data.js';
+import {CARS,defaults,load,stats,reward} from '../dist/js/data.js';
 import {Controls} from '../dist/js/controls.js';
 import {roomServer} from '../server/rooms.mjs';
 import {RoomClient} from '../dist/js/network.js';
@@ -13,6 +13,31 @@ const tick=(race,seconds,controls=input)=>{for(let i=0;i<seconds*60&&!race.done;
 test('eight closed circuits and fifteen selectable cars',()=>{
   assert.equal(CARS.length,15);assert.equal(TRACKS.length,8);
   for(const {id} of TRACKS){const c=getCourse(id);assert.ok(c.length>1000);assert.deepEqual(c.sample(0),c.sample(c.length));assert.ok(c.ramps.length>=2);assert.ok(c.obstacles.length>0)}
+});
+test('legacy saves retain records and begin with their earlier career rounds cleared',t=>{
+  const records=[{car:'vx-2',track:'tokyo',time:32}];
+  const legacy={car:'vx-2',owned:['vx-1','vx-2'],credits:0,career:2,records,custom:{'vx-2':{paint:'#123456'}}};
+  const savedStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>JSON.stringify(legacy)}});
+  t.after(()=>{if(savedStorage)Object.defineProperty(globalThis,'localStorage',savedStorage);else delete globalThis.localStorage});
+  const profile=load();
+  assert.equal(profile.car,'vx-2');
+  assert.equal(profile.credits,0);
+  assert.deepEqual(profile.records,records);
+  assert.deepEqual(profile.custom,legacy.custom);
+  assert.deepEqual(profile.careerCleared,TRACKS.slice(0,2).map(track=>track.id));
+  const event={track:TRACKS.at(-1).id,mode:'career',complete:true,place:2,drift:0,stunts:0};
+  reward(profile,event);
+  reward(profile,event);
+  assert.deepEqual(profile.careerCleared,['tokyo','dubai','coast']);
+});
+test('every circuit completes a quick race with all checkpoints',()=>{
+  for(const {id} of TRACKS){
+    const race=new Simulation(getCourse(id),'quick',stats(CARS.at(-1)),defaults.settings);
+    tick(race,120);
+    assert.equal(race.final?.reason,'Finish line',id);
+    assert.equal(race.checkpoint,4,id);
+  }
 });
 test('quick race runs against five AI rivals through the finish and awards credits',()=>{
   const events=[],race=new Simulation(getCourse('tokyo'),'quick',stats(CARS[0]),defaults.settings,(name,value)=>events.push([name,value]));

@@ -1,6 +1,16 @@
 import * as THREE from '../vendor/three.module.js';
 import {TRACKS,getCourse} from './course-data.js';
 export {TRACKS,getCourse};
+const circuitDetails=[
+  ['SHINJUKU LOOP','#40d9ee'],
+  ['DUNE EXPRESS','#f2a647'],
+  ['HIGH PASS','#85bce1'],
+  ['MIDTOWN LINK','#ed805d'],
+  ['LAGOON STRAIGHT','#47d6b8'],
+  ['ALPINE MEADOW','#7fa54c'],
+  ['NOVA GATE','#cf70ff'],
+  ['ATLANTIC HEADLAND','#5898ad']
+];
 const TAU=Math.PI*2;
 const lerp=(a,b,t)=>a+(b-a)*t;
 function seed(n){return()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}}
@@ -101,6 +111,15 @@ export function createTrack(id,scene,quality='High'){
   }
   const ground=std(p[5]),verge=std(p[4]),rail=std(city?'#546479':'#859097',{metalness:.5}),dark=std(night?'#1c2939':'#404955'),metal=std('#788b99',{metalness:.65,roughness:.38});
   const white=basic(night?'#bad3d9':'#e9e4d4'),yellow=basic(night?'#e2ad61':'#c4934f'),glow=basic(p[8]),warm=basic('#ffc886'),red=basic('#ed713e');
+  const [landmark,accent]=circuitDetails[index];
+  const curbTexture=tex(paintTexture(32,64,(ctx,w,h)=>{
+    ctx.fillStyle=accent;ctx.fillRect(0,0,w,h/2);
+    ctx.fillStyle='#e9e9df';ctx.fillRect(0,h/2,w,h/2);
+    ctx.fillStyle='#11182735';ctx.fillRect(0,0,4,h);ctx.fillRect(w-4,0,4,h);
+    for(let y=0;y<h;y+=8)ctx.fillRect(0,y,w,1);
+  }));
+  if(curbTexture)curbTexture.wrapT=THREE.RepeatWrapping;
+  const curb=std(curbTexture?'#dedede':accent,{map:curbTexture,roughness:.65});
   const road=std(p[3],{map:tex(roadMap(rng)),roughness:wet?.29:.76,metalness:wet?.30:.05,envMapIntensity:wet?.8:.3});
   scene.background=new THREE.Color(p[1]);scene.fog=new THREE.FogExp2(p[2],night?.0031:theme==='shore'?.0027:.0017);
   const env=tex(envMap(p,night,city,rng));if(env)scene.environment=env;
@@ -112,14 +131,35 @@ export function createTrack(id,scene,quality='High'){
   sun.position.set(65,110,-75);sun.castShadow=!low;sun.shadow.mapSize.set(quality==='Ultra'?2048:1024,quality==='Ultra'?2048:1024);Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,far:300});sun.shadow.normalBias=.055;sun.shadow.bias=-.0002;root.add(hemi,sun,sun.target);
   const gp=mesh(geo(new THREE.PlaneGeometry(3300,3300)),ground,'Ground');gp.rotation.x=-Math.PI/2;gp.position.y=-10;
   ribbon(0,L,4,-h,h,0,road,'Road');
-  const margin=city?21:36,bank=std(theme==='tropic'?'#bcae84':theme==='shore'?'#817c6f':p[5]);
+  const margin=city?21:36;
+  const terrainRandom=seed(2917+index);
+  const terrainTexture=tex(paintTexture(64,128,(ctx,w,h)=>{
+    const base=ctx.createLinearGradient(0,0,w,0);
+    base.addColorStop(0,'#eeeeee');
+    base.addColorStop(1,'#a0a0a0');
+    ctx.fillStyle=base;ctx.fillRect(0,0,w,h);
+    for(let i=0;i<720;i++){
+      ctx.fillStyle=terrainRandom()>.53?'#ffffff2b':'#11111128';
+      const stretch=theme==='desert'?4:1;
+      ctx.fillRect(terrainRandom()*w,terrainRandom()*h,1+terrainRandom()*stretch,1+terrainRandom()*3);
+    }
+  }));
+  if(terrainTexture)terrainTexture.wrapT=THREE.RepeatWrapping;
+  const bank=std(theme==='tropic'?'#bcae84':theme==='shore'?'#817c6f':p[5],{map:terrainTexture});
+  function curbStrip(side,start,end){
+    const a=side*(h-.83),b=side*(h-.52);
+    ribbon(start,end,2,Math.min(a,b),Math.max(a,b),.035,curb,'Painted curb');
+  }
   for(const side of [-1,1]){
+    const end=side>0?tr.shortcuts[0].start-9:L;
+    curbStrip(side,0,end);
+    if(side>0)curbStrip(side,tr.shortcuts[0].end+9,L);
     const l=side===1?h:-h-margin,r=side===1?h+margin:-h;
     ribbon(0,L,4,l,r,-.055,city?verge:ground,'Verge');
-    const pos=[],ix=[],n=Math.ceil(L/7);
-    for(let i=0;i<=n;i++){const s=L*i/n,a=wp(s,side*(h+margin),-.07),b=wp(s,side*(h+margin+18+6*Math.sin(s*.037)));pos.push(a.x,a.y,a.z,b.x,-10.1,b.z);
+    const pos=[],uv=[],ix=[],n=Math.ceil(L/7);
+    for(let i=0;i<=n;i++){const s=L*i/n,a=wp(s,side*(h+margin),-.07),b=wp(s,side*(h+margin+18+6*Math.sin(s*.037)));pos.push(a.x,a.y,a.z,b.x,-10.1,b.z);uv.push(0,s/14,1,s/14);
       if(i<n){const j=2*i;if(side>0)ix.push(j,j+2,j+1,j+1,j+2,j+3);else ix.push(j,j+1,j+2,j+1,j+3,j+2)}}
-    mesh(geo(surface(pos,[],ix)),bank,'Embankment');
+    mesh(geo(surface(pos,uv,ix)),bank,'Embankment');
     ribbon(0,L,4,side*(h-.42)-.08,side*(h-.42)+.08,.025,white,'Edge stripe');
     ribbon(0,L,4,side*.14-.045,side*.14+.045,.028,yellow,'Double yellow');
     for(let s=2;s<L;s+=11)byRoad(box,white,s,side*width*.25,.04,.13,.025,3.65);
@@ -203,6 +243,16 @@ export function createTrack(id,scene,quality='High'){
     if(s/L>.8&&s/L<.87)continue;const side=j%2?1:-1,lane=side*(h+1.7);
     byRoad(cyl,metal,s,lane,3.5,.19,7,.19);byRoad(box,metal,s,lane-side*1.1,6.94,2.3,.15,.17);byRoad(box,dark,s,lane-side*2.15,6.87,.57,.2,1.26);byRoad(box,night?glow:warm,s,lane-side*2.15,6.74,.46,.06,1);lampPoints.push(wp(s,lane-side*2.15,6.55));
   }
+  // A circuit-specific landmark sits over the bridge, clear of the racing surface.
+  const gate=L*.54, gateSign=signM(landmark,'#192630',accent),trim=basic(accent);
+  for(const side of [-1,1]){
+    byRoad(box,dark,gate,side*(h+2),4.1,1,8.2,1.15);
+    byRoad(box,trim,gate-.59,side*(h+2),4.7,.14,6.1,.09);
+  }
+  byRoad(box,dark,gate,0,8.05,width+5,1.65,1.2);
+  byRoad(box,trim,gate-.63,0,8.8,width+4,.12,.08);
+  byRoad(plane,gateSign,gate-.62,0,8.03,7.6,1.35,1,Math.PI);
+
   const finish=signM('VELOCITY  X','#13202d','#ffb071'),bypass=signM('BYPASS','#174341','#f1e6be');
   for(const side of [-1,1])byRoad(box,dark,0,side*(h+.9),3.65,.7,7.3,.75);
   byRoad(box,dark,0,0,7.15,width+2.5,1.55,1);byRoad(plane,finish,-.52,0,7.19,8.2,1.26,1,Math.PI);byRoad(plane,finish,.52,0,7.19,8.2,1.26,1);

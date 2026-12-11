@@ -130,7 +130,7 @@ export class RoadCanvas {
    roadRows.push({d,go:()=>{poly(g,dark?(odd?'#30404e':'#31414f'):(odd?'#575c5e':'#595e5f'),[fa,ra,rb,fb]);
     for(const side of [-1,1]){
      const inside=side*edge,edge1=inside+side*.28,outer=inside+side*.8;
-     poly(g,n%4<2?(this.night?'#99b6bf':'#e0d9c4'):(this.night?'#e86d58':'#ac6350'),[road(a,edge1),road(a,outer),road(b,outer),road(b,edge1)]);
+     poly(g,n%4<2?(this.night?'#99b6bf':'#e0d9c4'):t[4],[road(a,edge1),road(a,outer),road(b,outer),road(b,edge1)]);
      poly(g,dark?'#c4d6d8':'#e6dcbe',[road(a,inside-side*.20),road(a,inside-side*.09),road(b,inside-side*.09),road(b,inside-side*.20)]);
      if(n%4<2){const x=side*edge*.35;poly(g,dark?'#a8c2cc':'#dddac5',[road(a,x),road(a,x+.13),road(b,x+.13),road(b,x)])}
      if(this.wet&&tile<45){const r=hash(n*7+side),x=side*edge*(.50+.47*r);poly(g,side===1?'#4daaba36':'#ed687138',[road(a,x),road(a,x+(.08+r*.47)),road(b,x+.12),road(b,x-.05)])}
@@ -155,7 +155,7 @@ export class RoadCanvas {
   for(const o of track.obstacles||[]){const dd=dist(o.s);if(o.broken||dd< -1||dd>far)continue;const a=at(s+dd,o.lane);if(a){const sc=a[2];things.push({d:a[3],go:()=>{const x=a[0],y=a[1];g.fillStyle='#26323a';g.fillRect(x-.41*sc,y-.08*sc,.82*sc,.1*sc);if(o.kind==='barrel'){g.fillStyle='#d66d34';g.fillRect(x-.35*sc,y-.9*sc,.7*sc,.87*sc);g.fillStyle='#eecc93';g.fillRect(x-.35*sc,y-.61*sc,.7*sc,.17*sc)}else{poly(g,'#ed7437',[[x,y-.8*sc],[x+.29*sc,y],[x-.29*sc,y]]);poly(g,'#f4debc',[[x-.12*sc,y-.48*sc],[x+.12*sc,y-.48*sc],[x+.18*sc,y-.31*sc],[x-.18*sc,y-.31*sc]])}}})}}
   for(const rpm of track.ramps||[]){const dd=dist(rpm.s);if(dd<-1||dd>far)continue;const rs=s+dd,hw=rpm.width/2,a=at(rs-rpm.length,rpm.lane-hw),b=at(rs-rpm.length,rpm.lane+hw),c=at(rs,rpm.lane+hw,rpm.height),d=at(rs,rpm.lane-hw,rpm.height);if(a&&b&&c&&d)things.push({d:(a[3]+c[3])*.5,go:()=>{poly(g,'#8d7550',[a,b,c,d]);for(let j=1;j<6;j++){const u=j/6,x=rs-rpm.length+u*rpm.length;const v=at(x,rpm.lane-hw,rpm.height*u),w=at(x,rpm.lane+hw,rpm.height*u);if(v&&w)line(g,'#f7bc65',Math.max(1,v[2]*.09),v[0],v[1],w[0],w[1])}}})}
   const pack=[...(sim.drivers||[]).filter(q=>q!==sim.player),...(sim.traffic||[]),...(peers||[])];
-  for(const q of pack){const dd=dist(q.s);if(q.active===false||dd<-1||dd>far)continue;const a=at(s+dd,q.lane,.025+(q.height||0)+(q.ghost?(track.surfaceOffset?.(q.s,q.lane)||0):0));if(!a||a[3]<.7)continue;const index=q.model??q.index??1,col=q.mesh?.userData?.vxColor||['#d74d69','#279cbe','#c68dfa','#b7bec4','#eeae35','#398d7f'][index%6];things.push({d:a[3],go:()=>{g.save();if(q.ghost)g.globalAlpha=.43;this.paintCar(a[0],a[1],a[2]*2.65,q.ghost?'#d8a3ff':col,index,false,q.skid||0,q.height||0);g.restore()}})}
+  for(const q of pack){const dd=dist(q.s);if(q.active===false||dd<-1||dd>far)continue;const a=at(s+dd,q.lane,.025+(q.height||0)+(q.ghost?(track.surfaceOffset?.(q.s,q.lane)||0):0));if(!a||a[3]<.7)continue;const index=q.model??q.index??1,col=q.paint||['#d74d69','#279cbe','#c68dfa','#b7bec4','#eeae35','#398d7f'][index%6];things.push({d:a[3],go:()=>{g.save();if(q.ghost)g.globalAlpha=.43;this.paintCar(a[0],a[1],a[2]*2.65,q.ghost?'#d8a3ff':col,index,false,q.skid||0,q.height||0);g.restore()}})}
   things.sort((a,b)=>b.d-a.d).forEach(item=>item.go());
   if(!front){const a=at(s,playerLane,air+(track.surfaceOffset?.(s,playerLane)||0));if(a){
    const spin=sim.air&&sim.trick==='roll'?Math.sin(Math.PI*2*clamp(sim.air/sim.airDuration,0,1)):0;

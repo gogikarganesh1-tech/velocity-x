@@ -2,7 +2,7 @@
 
 **[Play Velocity X in your browser](https://gogikarganesh1-tech.github.io/velocity-x/)**
 
-Velocity X is an original browser arcade racer. Drive 15 unlockable vehicles across eight circuits, race AI opponents, tune cars in the garage, and progress through an eight-round championship.
+Velocity X is an original browser arcade racer. Drive any of 15 vehicles across all eight circuits from your first launch, race AI opponents, tune cars in the garage, and progress through an eight-round championship.
 
 ## Play on Android and iPhone
 

@@ -131,7 +131,7 @@ export class Visuals{
   for(const q of [...sim.drivers,...sim.traffic]){const m=q.mesh;if(!m)continue;m.visible=q.active!==false;if(!m.visible)continue;const local=q===sim.player,p=local&&record?this.replayPose(record):sim.pose(q);if(local)playerPose=p;
    const phase=local&&!record&&sim.air?clamp(sim.air/sim.airDuration,0,1)*Math.PI*2:0,pitch=Math.atan2(this.track.sample(q.s+3).y-this.track.sample(q.s-3).y,6);
    m.position.set(p.x,p.y+.025,p.z);m.rotation.set(-pitch,p.heading+(local?(record?.k??sim.skid):0)+(local&&sim.trick==='spin'?phase:0),local&&sim.trick==='roll'?phase:0,'YXZ');
-   updateCarVisual(m,{speed:q.b.velocity.z,steer:local?sim.steer:0,drift:local&&sim.drifting,boost:local&&!!sim.boost,damage:local?sim.damage:0,time:this.age},dt);
+   updateCarVisual(m,{speed:q.b.velocity.z,steer:local?sim.steer:0,brake:local&&sim.braking,drift:local&&sim.drifting,boost:local&&!!sim.boost,damage:local?sim.damage:0,time:this.age},dt);
    if(m.userData.siren)m.userData.siren.material.color.setHex(Math.floor(this.age*8)%2?0x2675ff:0xff3b38)
   }
   for(const peer of peers){let m=this.peers.get(peer.id);if(!m){m=makeCar(CARS[peer.model||0]||CARS[0],{ghost:peer.ghost});this.scene.add(m);this.peers.set(peer.id,m)}
