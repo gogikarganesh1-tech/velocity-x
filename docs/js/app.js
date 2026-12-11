@@ -135,4 +135,4 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
 $('#overlay').addEventListener('click',e=>{if(e.target.id==='overlay'&&!['pause','results'].includes(modal))close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal&&!['pause','results'].includes(modal)){e.preventDefault();close()}});
 draw();
-if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
