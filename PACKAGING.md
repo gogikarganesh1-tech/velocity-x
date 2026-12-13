@@ -17,7 +17,7 @@ Open `http://localhost:8000/` in Chrome or Edge. Keep PowerShell open while raci
 1. Create a public GitHub repository for your project. Create a `docs` folder in it. Copy the **contents** of `dist` into `docs`, preserving all filenames and subdirectories. Check that `docs/index.html`, `docs/assets`, the manifest and the service worker are present. Include an empty `docs/.nojekyll` file for plain static publishing.
 2. Commit and push. Open **Settings → Pages → Build and deployment**. Select **Deploy from a branch**, choose your branch and **/docs**, then save.
 3. Open the Pages URL GitHub displays. For a project repository it usually looks like `https://YOUR-ACCOUNT.github.io/YOUR-REPOSITORY/`. Keep the trailing slash and the game's relative asset URLs so the service worker, fonts and models load under that repository.
-4. After editing a release, regenerate its offline asset list using the cache-generation command in the project README, then copy the resulting build to `docs` and publish the update.
+4. After editing `dist`, run `npm run pages` and `npm test`. Publish both `dist` and `docs` in the same commit.
 
 [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
@@ -108,6 +108,6 @@ Launch `../velocity-builds/VelocityX-win32-x64/VelocityX.exe`. Distribute the en
 
 ## Run a separate multiplayer service
 
-Run `npm run multiplayer` from the project root, or run `node server/rooms.mjs` directly. The default port is 8787. For a single-computer test, open the game in two browser profiles and enter `http://localhost:8787` in their multiplayer connection settings. Have the host create a room, the second driver join with its code, and the host start the race.
+Keep `dist/js/course-data.js` alongside the server in its repository layout so that room hosts can select every track. Run `npm run multiplayer` from the project root, or run `node server/rooms.mjs` directly. The default port is 8787. For a single-computer test, open the game in two browser profiles and enter `http://localhost:8787` in their multiplayer connection settings. Have the host create a room, the second driver join with its code, and the host start the race.
 
 For two physical devices, each player needs a room-server address reachable from their own device. For a game published on HTTPS, serve the room backend over HTTPS too. GitHub Pages hosts the browser files. Keep the backend process on a separate Node-capable host. When configuring allowed browser origins, the origin of `https://alex.github.io/velocity-x/` is `https://alex.github.io`. Offline and AI events run on the player's device.

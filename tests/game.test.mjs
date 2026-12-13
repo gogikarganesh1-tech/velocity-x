@@ -10,8 +10,8 @@ import {RoomClient} from '../dist/js/network.js';
 
 const input={gas:1,steer:0,brake:0,drift:false,nitro:true};
 const tick=(race,seconds,controls=input)=>{for(let i=0;i<seconds*60&&!race.done;i++)race.step(1/60,controls)};
-test('eight closed circuits and fifteen selectable cars',()=>{
-  assert.equal(CARS.length,15);assert.equal(TRACKS.length,8);
+test('thirteen closed circuits and the full original fleet',()=>{
+  assert.equal(CARS.length,18);assert.equal(TRACKS.length,13);
   for(const {id} of TRACKS){const c=getCourse(id);assert.ok(c.length>1000);assert.deepEqual(c.sample(0),c.sample(c.length));assert.ok(c.ramps.length>=2);assert.ok(c.obstacles.length>0)}
 });
 test('legacy saves retain records and begin with their earlier career rounds cleared',t=>{
@@ -29,7 +29,7 @@ test('legacy saves retain records and begin with their earlier career rounds cle
   const event={track:TRACKS.at(-1).id,mode:'career',complete:true,place:2,drift:0,stunts:0};
   reward(profile,event);
   reward(profile,event);
-  assert.deepEqual(profile.careerCleared,['tokyo','dubai','coast']);
+  assert.deepEqual(profile.careerCleared,['tokyo','dubai','valley']);
 });
 test('every circuit completes a quick race with all checkpoints',()=>{
   for(const {id} of TRACKS){
@@ -69,7 +69,7 @@ test('keyboard and simultaneous steering and nitro pointer inputs',()=>{
 test('two multiplayer clients join, start, exchange poses, and submit finish order',async t=>{
   let now=Date.now();const server=roomServer({now:()=>now});server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
   const url='http://127.0.0.1:'+server.address().port,a=new RoomClient(url),b=new RoomClient(url);
-  const room=await a.join({name:'One',track:'tokyo'});await b.join({name:'Two',room:room.room,model:3});
+  const room=await a.join({name:'One',track:'neon'});assert.equal(room.track,'neon');await b.join({name:'Two',room:room.room,model:3});
   await assert.rejects(b.post('/start'),/host/);const start=await a.post('/start');now=start.start+1;
   await b.sync({s:23,lane:1,speed:44});await a.sync({s:28,lane:-2,speed:48});assert.equal(a.peers[0].s,23);
   const result=await b.sync({s:3000,lane:0,speed:42,finished:true});assert.deepEqual(result.order,[result.id]);assert.equal(result.players.some(p=>'token' in p),false);
