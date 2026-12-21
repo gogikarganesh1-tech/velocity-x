@@ -1,0 +1,73 @@
+name: Velocity X 6.0
+on:
+  push:
+    branches: [main]
+    paths: ['RELEASE-6.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - name: Create browser downloads
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vx" --no-audit --no-fund esbuild@0.28.2
+          PATH="$RUNNER_TEMP/vx/node_modules/.bin:$PATH" python3 tools/standalone.py
+          zip -q -r Velocity-X-6-Web.zip dist server tools tests package*.json capacitor.config.json README.md RELEASE-6.md play_on_phone.py Play-on-phone.cmd
+      - name: Publish tested build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v6.0.0 >/dev/null 2>&1; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v6.0.0" --jq .object.sha)" = "$GITHUB_SHA"
+            gh release upload v6.0.0 Velocity-X-6-Play.html Velocity-X-6-Web.zip --clobber
+          else
+            gh release create v6.0.0 --target "$GITHUB_SHA" --title 'Velocity X 6.0 — Beyond Limits' --notes-file RELEASE-6.md Velocity-X-6-Play.html Velocity-X-6-Web.zip
+          fi
+  mobile:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, platform: android}
+          - {os: macos-latest, platform: ios}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci && npm run mobile:${{ matrix.platform }}
+      - name: Android test APK
+        if: matrix.platform == 'android'
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Velocity-X-6-android-debug.apk
+      - name: iOS simulator app
+        if: matrix.platform == 'ios'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/Build" CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent "$RUNNER_TEMP/Build/Build/Products/Debug-iphonesimulator/App.app" Velocity-X-6-ios-simulator.zip
+      - name: Attach platform test package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v6.0.0 Velocity-X-6-${{ matrix.platform }}-* --clobber
