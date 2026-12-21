@@ -10,8 +10,8 @@ import {RoomClient} from '../dist/js/network.js';
 
 const input={gas:1,steer:0,brake:0,drift:false,nitro:true};
 const tick=(race,seconds,controls=input)=>{for(let i=0;i<seconds*60&&!race.done;i++)race.step(1/60,controls)};
-test('thirteen closed circuits and the full original fleet',()=>{
-  assert.equal(CARS.length,18);assert.equal(TRACKS.length,13);
+test('twenty closed circuits and the full original fleet',()=>{
+  assert.equal(CARS.length,25);assert.equal(TRACKS.length,20);
   for(const {id} of TRACKS){const c=getCourse(id);assert.ok(c.length>1000);assert.deepEqual(c.sample(0),c.sample(c.length));assert.ok(c.ramps.length>=2);assert.ok(c.obstacles.length>0)}
 });
 test('legacy saves retain records and begin with their earlier career rounds cleared',t=>{
@@ -29,7 +29,7 @@ test('legacy saves retain records and begin with their earlier career rounds cle
   const event={track:TRACKS.at(-1).id,mode:'career',complete:true,place:2,drift:0,stunts:0};
   reward(profile,event);
   reward(profile,event);
-  assert.deepEqual(profile.careerCleared,['tokyo','dubai','valley']);
+  assert.deepEqual(profile.careerCleared,['tokyo','dubai',TRACKS.at(-1).id]);
 });
 test('every circuit completes a quick race with all checkpoints',()=>{
   for(const {id} of TRACKS){

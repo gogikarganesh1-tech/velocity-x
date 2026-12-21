@@ -53,7 +53,7 @@ function tint(hex, f, n = 0) {
 const signs = ['中央', 'NOVA', '走行', 'NIGHT', '光', 'MOTEL', '未来', 'R-7', '昇', 'APEX'];
 function blockTexture(theme, index) {
   const c = canvas(172, 284),
-    g = c.getContext('2d'),
+    g = c.getContext('2d', { willReadFrequently: true }),
     night = theme === themes.tokyo || theme === themes.cyber;
   const wall = night ? '#22374a' : '#627b83',
     side = night ? '#101e2c' : '#40545a',
@@ -140,7 +140,7 @@ function blockTexture(theme, index) {
 }
 function foliage(kind, index) {
   const c = canvas(126, 210),
-    g = c.getContext('2d'),
+    g = c.getContext('2d', { willReadFrequently: true }),
     pine = kind === 'mountain' || kind === 'coast',
     palm = kind === 'island';
   if (palm) {
@@ -204,7 +204,7 @@ function bodyPath(g, paint, points) {
 /* Original layered rear sprites. Dimensions and aero surfaces vary by chassis class and model. */
 function carSprite(color, index) {
   const c = canvas(470, 255),
-    g = c.getContext('2d');
+    g = c.getContext('2d', { willReadFrequently: true });
   g.translate(235, 0);
   const tier = Math.floor(index / 3),
     roof = 32 + tier * 4,
@@ -423,8 +423,10 @@ export class RoadCanvas {
     this.time = 0;
     this.camera = 0;
     this.sprites = new Map();
+    this.baked = new Map();
     this.art = new Image();
-    this.art.src = new URL('../assets/track-' + id + '.webp', import.meta.url).href;
+    const sky = './assets/track-' + id + '.webp';
+    this.art.src = window.VX_PACK?.url(sky) || sky;
     this.spec = spec;
     this.custom = custom;
     const kind = this.theme[6];
@@ -433,6 +435,19 @@ export class RoadCanvas {
     );
   }
   sprite(color, index) {
+    if (!this.baked.has(index)) {
+      const tex = new Image(),
+        path = './assets/models/chase-' + String(index + 1).padStart(2, '0') + '.webp';
+      tex.src = window.VX_PACK?.url(path) || path;
+      this.baked.set(index, tex);
+    }
+    const tex = this.baked.get(index);
+    if (
+      tex.complete &&
+      tex.naturalWidth &&
+      !(this.spec.modelIndex === index && this.custom.paint && this.custom.paint !== this.spec.color)
+    )
+      return tex;
     const key = color + ':' + index;
     if (!this.sprites.has(key)) this.sprites.set(key, carSprite(color, index));
     return this.sprites.get(key);
@@ -472,11 +487,18 @@ export class RoadCanvas {
       t = this.theme,
       L = track.length;
     this.time += dt;
+    const wx = track.climate,
+      airNow = wx?.sample(this.time);
+    if (wx) {
+      this.wet = wx.rain ? airNow.wetness > 0.2 : wx.wet;
+      this.night = wx.night;
+    }
+    const particles = sim.settings?.weather !== false;
     const s = record?.s ?? sim.player.s,
       playerLane = record?.l ?? sim.player.lane,
       air = record?.h ?? sim.height ?? 0;
     const camera = record ? 3 : k,
-      far = 204,
+      far = 173,
       front = camera === 1 || camera === 2 || camera === 5,
       behind = front ? -0.16 : camera === 3 ? 8.8 : 6.45;
     const base = track.sample(s - behind),
@@ -522,7 +544,7 @@ export class RoadCanvas {
     ]);
     g.fillRect(0, horizon - 4, w, h - horizon + 4);
     const edge = track.width * 0.5,
-      step = 3.5,
+      step = 4.7,
       start = s - behind + 1,
       end = start + far;
     const road = (v, x) => project(v, x, 0.02);
@@ -668,6 +690,78 @@ export class RoadCanvas {
       }
     }
     roadRows.forEach((row) => row.go());
+    if (this.wet) {
+      const sheen = gradient(g, w * 0.07, 0, w * 0.93, 0, [
+        [0, '#36e8ff4a'],
+        [0.32, '#2d91ff1e'],
+        [0.51, '#0d112818'],
+        [0.8, '#f2218750'],
+        [1, '#ff446f31'],
+      ]);
+      g.fillStyle = sheen;
+      g.fillRect(0, horizon, w, h - horizon);
+    }
+    const localId = track.id;
+    if (['warangal', 'neon', 'hyderabad', 'mumbai', 'iceland'].includes(localId)) {
+      const stone = localId === 'warangal',
+        bridge = localId === 'mumbai';
+      const shade = stone
+        ? '#b57b4a'
+        : bridge
+          ? '#e2f3fa'
+          : localId === 'iceland'
+            ? '#fd5629'
+            : localId === 'neon'
+              ? '#75efff'
+              : '#e8adff';
+      const step = stone ? 90 : bridge ? 130 : 29;
+      for (let i = Math.ceil(s / step); i * step - s < far; i++) {
+        const y = i * step,
+          span = track.width / 2;
+        const a = at(y, span),
+          b = at(y, -span),
+          c = at(y, span * 0.56, 10),
+          d = at(y, -span * 0.56, 10);
+        if (!a || !b || !c || !d || a[3] < 4) continue;
+        things.push({
+          d: a[3],
+          go: () => {
+            const px = a[2],
+              draw = (p, q, weight, col) =>
+                line(g, col, Math.max(0.9, weight * px), p[0], p[1], q[0], q[1]);
+            if (bridge || stone) {
+              const x = [a[0], a[1] - px * (stone ? 9 : 22)],
+                z = [b[0], b[1] - px * (stone ? 9 : 22)];
+              draw(a, x, 1.13, shade);
+              draw(b, z, 1.13, shade);
+              draw(x, z, 1, shade);
+              if (stone)
+                for (let j = 0; j < 4; j++)
+                  draw(
+                    [x[0] - px * j, x[1] - 0.56 * px * j],
+                    [z[0] + px * j, z[1] - 0.56 * px * j],
+                    0.43,
+                    j % 2 ? '#834627' : '#f3c269',
+                  );
+              if (bridge)
+                for (let j = 1; j < 10; j++)
+                  for (const side of [-1, 1]) {
+                    const toe = at(y + j * 5, side * span);
+                    if (toe) draw(side < 0 ? z : x, toe, 0.067, shade);
+                  }
+            } else
+              for (const [p, q] of [
+                [a, c],
+                [c, d],
+                [d, b],
+              ]) {
+                draw(p, q, 0.43, '#121727');
+                draw(p, q, 0.155, shade);
+              }
+          },
+        });
+      }
+    }
     const dist = (objS) => wrap(objS - s + L * 0.5, L) - L * 0.5;
     for (const o of track.obstacles || []) {
       const dd = dist(o.s);
@@ -837,7 +931,23 @@ export class RoadCanvas {
         g.stroke();
       }
     }
-    if (track.id === 'valley') {
+    if (wx?.color && this.night) {
+      g.fillStyle = '#0a124956';
+      g.fillRect(0, 0, w, h);
+    }
+    if (wx?.color && !this.night) {
+      g.fillStyle = wx.color[1] + '29';
+      g.fillRect(0, 0, w, h);
+    }
+    if (airNow && airNow.density > 0.005) {
+      g.fillStyle = gradient(g, 0, h * 0.13, 0, h * 0.9, [
+        [0, '#00000000'],
+        [0.38, wx.sand ? '#e68e3988' : '#acc6dc70'],
+        [1, '#00000000'],
+      ]);
+      g.fillRect(0, 0, w, h);
+    }
+    if (particles && wx?.snow) {
       g.fillStyle = '#ffffffbb';
       for (let i = 0; i < 120; i++)
         g.fillRect(
@@ -847,7 +957,7 @@ export class RoadCanvas {
           2,
         );
     }
-    if (this.wet && this.id !== 'cyber') {
+    if (particles && this.wet && wx?.rain) {
       const count = this.id === 'coast' ? 50 : 28;
       g.strokeStyle = '#c6e7ed35';
       g.lineWidth = 0.8;
@@ -900,7 +1010,16 @@ export class RoadCanvas {
         ]);
       }
     }
-    g.drawImage(this.sprite(color, index), -w / 2, -h * 0.46, w, h);
+    const shell = this.sprite(color, index);
+    if (this.wet && w > 55 && !air) {
+      g.save();
+      g.translate(0, h * 0.53);
+      g.scale(1, -0.58);
+      g.globalAlpha *= 0.18;
+      g.drawImage(shell, -w * 0.5, -h, w, h);
+      g.restore();
+    }
+    g.drawImage(shell, -w / 2, -h * 0.46, w, h);
     g.restore();
   }
 }

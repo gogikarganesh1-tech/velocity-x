@@ -10,9 +10,12 @@ const map = {
   Space: 'drift',
   ShiftLeft: 'nitro',
   ShiftRight: 'nitro',
+  KeyE: 'upgear',
+  KeyQ: 'downgear',
   KeyV: 'rear',
   KeyC: 'camera',
   KeyR: 'reset',
+  KeyP: 'pit',
   Escape: 'pause',
 };
 export class Controls {
@@ -29,7 +32,7 @@ export class Controls {
     });
     const edge = (a) => {
       if (a === 'nitro') action('boost');
-      if (['rear', 'camera', 'reset', 'pause'].includes(a)) action(a);
+      if (['rear', 'camera', 'reset', 'pit', 'pause', 'upgear', 'downgear'].includes(a)) action(a);
     };
     window.addEventListener('keydown', (e) => {
       const a = map[e.code];
@@ -90,6 +93,8 @@ export class Controls {
     const b = (i) => pad?.buttons[i]?.value || 0;
     for (const [k, i] of [
       ['rear', 5],
+      ['downgear', 4],
+      ['upgear', 1],
       ['camera', 3],
       ['reset', 8],
       ['pause', 9],

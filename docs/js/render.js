@@ -1,3 +1,5 @@
+import { createDistrict, districtMap } from './district.js';
+import { conditions } from './conditions.js';
 import { finishPass } from './finish.js';
 import * as T from '../vendor/three.module.js';
 import { makeCar, updateCarVisual, disposeCar } from './cars.js';
@@ -7,7 +9,16 @@ import { CARS } from './data.js';
 import { RoadCanvas } from './software.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const names = ['Chase', 'Cockpit', 'Hood', 'Cinematic chase'];
+const names = [
+  'Chase',
+  'Cockpit',
+  'Hood',
+  'Cinematic chase',
+  'Rear view',
+  'Far chase',
+  'Bumper',
+  'Drone',
+];
 const vec = (x, y, z) => new T.Vector3(x, y, z);
 function glRenderer() {
   const canvas = document.createElement('canvas');
@@ -27,64 +38,7 @@ function glRenderer() {
     return null;
   }
 }
-function studio(scene) {
-  scene.background = new T.Color('#0b121d');
-  scene.fog = new T.FogExp2('#132337', 0.041);
-  scene.add(new T.HemisphereLight(0xe1f4ff, 0xa2adb2, 1.48));
-  for (const [col, x, y, z, power] of [
-    [0xffe2cc, -3, 3, 4, 2.5],
-    [0x78dafa, 3, 3, -3, 2.6],
-    [0xfffffc, -1, 5, -1, 1.9],
-  ]) {
-    const l = new T.DirectionalLight(col, power);
-    l.position.set(x, y, z);
-    scene.add(l);
-  }
-  const podium = new T.Mesh(
-    new T.CylinderGeometry(3.1, 3.16, 0.115, 72),
-    new T.MeshStandardMaterial({ color: '#252e3a', metalness: 0.55, roughness: 0.31 }),
-  );
-  podium.position.y = -0.067;
-  scene.add(podium);
-  const ring = new T.Mesh(
-    new T.TorusGeometry(3.05, 0.01, 6, 96),
-    new T.MeshBasicMaterial({ color: '#55d6e2' }),
-  );
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = -0.006;
-  scene.add(ring);
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(200, 200),
-    new T.MeshStandardMaterial({ color: '#192436', roughness: 0.71 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.127;
-  scene.add(floor);
-  const images = Array.from({ length: 6 }, (_, i) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const g = c.getContext('2d');
-    const light = g.createLinearGradient(0, 0, 0, 128);
-    light.addColorStop(0, '#111620');
-    light.addColorStop(0.4, '#4c626f');
-    light.addColorStop(0.78, '#202b39');
-    light.addColorStop(1, '#0b1016');
-    g.fillStyle = light;
-    g.fillRect(0, 0, 128, 128);
-    g.fillStyle = i % 2 === 0 ? '#fff5e1' : '#cfeaf7';
-    g.fillRect(4, 15, 120, 11);
-    g.fillRect(18, 32, 100, 3);
-    g.fillStyle = '#88acc5';
-    g.fillRect(13, 68, 15, 46);
-    g.fillStyle = '#698494';
-    g.fillRect(78, 65, 40, 12);
-    return c;
-  });
-  const env = new T.CubeTexture(images);
-  env.colorSpace = T.SRGBColorSpace;
-  env.needsUpdate = true;
-  scene.environment = env;
-}
+import { studio } from './studio.js';
 const PA = new T.Vector3(),
   PB = new T.Vector3(),
   PC = new T.Vector3(),
@@ -207,19 +161,29 @@ function garageSoftware(g, car, camera, w, h) {
     g.stroke();
   }
 }
-function cockpitGroup() {
+function cockpitGroup(custom = {}) {
   const group = new T.Group(),
     panel = new T.Mesh(
-      new T.BoxGeometry(0.75, 0.08, 0.2),
+      new T.BoxGeometry(1.67, 0.15, 0.2),
       new T.MeshStandardMaterial({ color: '#111922', metalness: 0.14, roughness: 0.7 }),
     );
-  panel.position.set(0, -0.23, -0.36);
+  panel.position.set(0, -0.264, -0.445);
   group.add(panel);
+  const trim = new T.Mesh(
+    new T.BoxGeometry(0.78, 0.012, 0.025),
+    new T.MeshStandardMaterial({
+      color: [0x425266, 0xbd2338, 0xaf764b][custom.interior || 0],
+      metalness: 0.36,
+      roughness: 0.32,
+    }),
+  );
+  trim.position.set(0, -0.183, -0.389);
+  group.add(trim);
   const wheel = new T.Mesh(
     new T.TorusGeometry(0.12, 0.018, 8, 36),
     new T.MeshStandardMaterial({ color: '#252f38', roughness: 0.65 }),
   );
-  wheel.position.set(-0.02, -0.21, -0.34);
+  wheel.position.set(0, -0.224, -0.34);
   wheel.rotation.x = -0.16;
   group.add(wheel);
   group.userData.wheel = wheel;
@@ -241,17 +205,81 @@ function cockpitGroup() {
       new T.BoxGeometry(0.11, 0.007, 0.015),
       new T.MeshBasicMaterial({ color: '#4ecad2' }),
     );
-    l.position.set(x, -0.186, -0.39);
+    l.position.set(x * 1.69, -0.181, -0.397);
     group.add(l);
   }
+  // Fixed instrument cluster visible just behind the wheel rim.
+  const display = document.createElement('canvas');
+  display.width = 320;
+  display.height = 100;
+  const g = display.getContext('2d'),
+    screen = new T.CanvasTexture(display);
+  screen.colorSpace = T.SRGBColorSpace;
+  group.userData.screen = screen;
+  const instrument = new T.Mesh(
+    new T.PlaneGeometry(0.146, 0.041),
+    new T.MeshBasicMaterial({ map: screen, toneMapped: false }),
+  );
+  instrument.position.set(0, -0.161, -0.411);
+  group.add(instrument);
+  for (const side of [-1, 1]) {
+    const pillar = new T.Mesh(new T.BoxGeometry(0.052, 0.59, 0.066), panel.material);
+    pillar.position.set(side * 0.414, 0.023, -0.404);
+    pillar.rotation.z = side * 0.35;
+    group.add(pillar);
+    const vent = new T.Mesh(
+      new T.TorusGeometry(0.026, 0.003, 6, 18),
+      new T.MeshStandardMaterial({ color: 0x667786, metalness: 0.85, roughness: 0.35 }),
+    );
+    vent.position.set(side * 0.173, -0.209, -0.341);
+    group.add(vent);
+    for (let i = -2; i <= 2; i++) {
+      const blade = new T.Mesh(new T.BoxGeometry(0.046, 0.002, 0.005), vent.material);
+      blade.position.set(vent.position.x, vent.position.y + i * 0.008, -0.339);
+      group.add(blade);
+    }
+  }
+  let last = '';
+  group.userData.draw = (sim) => {
+    const speed = Math.round(Math.abs(sim.speed) * 3.6),
+      rpm = Math.min(24, Math.round(sim.rpm / 355)),
+      gear = sim.gear || 1;
+    const key = [speed, rpm, gear].join('-');
+    if (last === key) return;
+    last = key;
+    g.fillStyle = '#080e14';
+    g.fillRect(0, 0, 320, 100);
+    for (let j = 0; j < 24; j++) {
+      g.fillStyle = j >= rpm ? '#2c3543' : j > 18 ? '#ff284a' : '#42dffa';
+      g.fillRect(5 + 13 * j, 6, 10, 11);
+    }
+    g.textAlign = 'center';
+    g.fillStyle = '#fa3452';
+    g.font = 'bold 51px sans-serif';
+    g.fillText(gear, 52, 78);
+    g.fillStyle = 'white';
+    g.font = 'bold 66px sans-serif';
+    g.fillText(speed, 160, 82);
+    g.font = 'bold 19px sans-serif';
+    g.fillText('KM/H', 267, 76);
+    screen.needsUpdate = true;
+  };
   group.visible = false;
   return group;
 }
 export class Visuals {
   constructor() {
     this.renderer = glRenderer();
+    const gl = this.renderer?.getContext(),
+      debug = gl?.getExtension('WEBGL_debug_renderer_info');
+    this.cpuOnly = !!(
+      debug &&
+      /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+    );
     this.canvas = this.renderer?.domElement || document.createElement('canvas');
-    this.ctx = this.renderer ? null : this.canvas.getContext('2d', { alpha: false });
+    this.ctx = this.renderer
+      ? null
+      : this.canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     this.camera = new T.PerspectiveCamera(58, 1, 0.09, 1500);
     this.kind = null;
     this.host = null;
@@ -275,17 +303,28 @@ export class Visuals {
   setQuality(settings = {}) {
     const auto = settings.quality === 'Auto' || !settings.quality;
     this.adaptive = auto;
+    this.adaptAfter = 2;
+    this.average = 1 / 60;
     this.quality = auto
       ? matchMedia('(pointer:coarse)').matches || navigator.hardwareConcurrency <= 4
         ? 'Medium'
         : 'High'
-      : settings.quality;
+      : settings.quality === 'Extreme'
+        ? 'Ultra'
+        : settings.quality;
     this.pixel = Math.min(
       devicePixelRatio || 1,
       { Low: 0.8, Medium: 1, High: 1.4, Ultra: 2 }[this.quality] || 1,
     );
+    const maxPixels = { Low: 560000, Medium: 1050000, High: 1900000, Ultra: 2800000 }[this.quality];
+    this.budget = settings.quality === 'Extreme' ? 4420000 : maxPixels;
+    if (settings.battery) {
+      this.pixel = Math.min(1, this.pixel);
+      this.budget = Math.min(680000, this.budget);
+    }
     if (this.renderer) {
-      this.renderer.shadowMap.enabled = ['High', 'Ultra'].includes(this.quality);
+      this.renderer.shadowMap.enabled =
+        settings.shadows !== false && ['High', 'Ultra'].includes(this.quality);
       this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     }
   }
@@ -307,17 +346,21 @@ export class Visuals {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.renderer) {
-      this.renderer.setPixelRatio(this.pixel);
+      this.renderer.setPixelRatio(Math.min(this.pixel, Math.sqrt(this.budget / (w * h))));
       this.renderer.setSize(w, h, false);
     } else {
-      this.canvas.width = w;
-      this.canvas.height = h;
+      const scale = this.kind === 'race' ? Math.min(1, Math.sqrt(585000 / (w * h))) : 1;
+      this.canvas.width = Math.round(w * scale);
+      this.canvas.height = Math.round(h * scale);
     }
   }
   clean() {
+    this.studio?.dispose();
+    this.studio = null;
     this.finishPass?.dispose();
     this.finishPass = null;
     this.headlamp = null;
+    this.nextMirror = 0;
     for (const c of this.cars) disposeCar(c);
     this.cars = [];
     for (const c of this.peers.values()) disposeCar(c);
@@ -332,6 +375,10 @@ export class Visuals {
       }
     });
     if (this.cockpit) {
+      this.mirrorTex?.dispose();
+      this.mirrorTex = null;
+      this.mirrorCam = null;
+      this.cockpit.userData.screen.dispose();
       this.camera.remove(this.cockpit);
       this.cockpit = null;
     }
@@ -343,34 +390,59 @@ export class Visuals {
       this.canvas.onpointerup =
       this.canvas.onpointercancel =
         null;
+    this.canvas.onwheel = null;
     this.canvas.remove();
+    if (this.idleRenderer) {
+      this.renderer = this.idleRenderer;
+      this.canvas = this.renderer.domElement;
+      this.ctx = null;
+      this.idleRenderer = null;
+    }
+    this.photo = null;
+    this.inside = false;
+    this.boot = this.bonnet = false;
     this.host = null;
   }
   garage(host, spec, custom = {}, settings = {}, mini = false) {
     this.clean();
     this.kind = 'garage';
     this.mini = mini;
+    this.still = !!settings.reduce;
     this.setQuality(settings);
+    if (this.cpuOnly) this.budget = Math.min(this.budget, mini ? 850000 : 640000);
     this.scene = new T.Scene();
-    if (this.renderer) studio(this.scene);
+    if (this.renderer) this.renderer.toneMappingExposure = 1.22;
+    if (this.renderer) this.studio = studio(this.scene, mini, this.quality);
     this.car = makeCar(spec, { ...custom, showroom: true });
     this.cars.push(this.car);
     this.scene.add(this.car);
     this.mount(host);
-    this.angle = 0.66;
+    this.angle = mini ? 0.93 : 0.89;
+    this.zoom = 1;
+    this.lights = true;
+    this.elevation = mini ? 1.29 : 1.46;
+    this.hold = 0;
     this.doors = false;
     this.camera.fov = 36;
     this.camera.updateProjectionMatrix();
     let last = null;
     this.canvas.onpointerdown = (e) => {
       this.canvas.setPointerCapture?.(e.pointerId);
-      last = e.clientX;
+      last = [e.clientX, e.clientY];
+      this.hold = 4;
     };
     this.canvas.onpointermove = (e) => {
       if (last !== null) {
-        this.angle += (e.clientX - last) * 0.014;
-        last = e.clientX;
+        this.angle += (e.clientX - last[0]) * 0.014;
+        this.elevation = clamp(this.elevation + (e.clientY - last[1]) * 0.017, 0.37, 4.2);
+        last = [e.clientX, e.clientY];
+        this.hold = 4;
       }
+    };
+    this.canvas.onwheel = (e) => {
+      if (this.mini) return;
+      e.preventDefault();
+      this.zoom = clamp(this.zoom + e.deltaY * 0.001, 0.64, 1.48);
     };
     this.canvas.onpointercancel = this.canvas.onpointerup = () => {
       last = null;
@@ -380,21 +452,60 @@ export class Visuals {
   frameGarage(dt) {
     if (this.kind !== 'garage' || !this.host?.isConnected) return;
     this.elapsed += dt;
-    this.angle += dt * (this.mini ? 0.11 : 0.09);
+    this.hold -= dt;
+    if (this.hold < 0 && !this.inside && !this.still)
+      this.angle += dt * (this.mini ? 0.073 * Math.cos(this.elapsed * 0.29) : 0.085);
     this.resize();
-    const dist = this.mini ? 5.9 : Math.max(5.8, 6.85 / this.camera.aspect);
-    this.camera.position.set(Math.sin(this.angle) * dist, 1.43, Math.cos(this.angle) * dist);
-    this.camera.lookAt(0, 0.53, 0);
-    updateCarVisual(this.car, { speed: 0, doors: this.doors, time: this.elapsed }, dt);
-    if (this.renderer) this.renderer.render(this.scene, this.camera);
-    else garageSoftware(this.ctx, this.car, this.camera, this.width, this.height);
+    const dist =
+      (this.mini
+        ? Math.max(5.55, 8.65 / this.camera.aspect)
+        : Math.max(5.9, 8.73 / this.camera.aspect)) * this.zoom;
+    this.camera.position.set(Math.sin(this.angle) * dist, this.elevation, Math.cos(this.angle) * dist);
+    this.camera.lookAt(0, this.mini ? 0.58 : 0.565, 0.12);
+    if (!this.inside && this.camera.fov !== 36) {
+      this.camera.fov = 36;
+      this.camera.updateProjectionMatrix();
+    }
+    if (this.inside) {
+      this.camera.fov = 82;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.set(-0.255, 1.012, -0.19);
+      this.camera.lookAt(-0.255 + 1.2 * Math.sin(this.angle), 0.755, 1.4);
+    }
+    updateCarVisual(
+      this.car,
+      {
+        speed: 0,
+        bonnet: this.bonnet,
+        boot: this.boot,
+        doors: this.doors,
+        lights: this.lights,
+        time: this.elapsed,
+      },
+      dt,
+    );
+    if (this.renderer) {
+      this.studio.render(this.renderer, this.camera);
+      this.renderer.render(this.scene, this.camera);
+    } else garageSoftware(this.ctx, this.car, this.camera, this.width, this.height);
   }
   race(host, id, spec, custom = {}, settings = {}) {
     this.clean();
     this.kind = 'race';
     this.setQuality(settings);
     this.scene = new T.Scene();
+    if (
+      this.renderer &&
+      (settings.quality === 'Eco' ||
+        (this.cpuOnly && (!settings.quality || settings.quality === 'Auto')))
+    ) {
+      this.idleRenderer = this.renderer;
+      this.renderer = null;
+      this.canvas = document.createElement('canvas');
+      this.ctx = this.canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+    }
     this.trackId = id;
+    this.settings = settings;
     this.first = true;
     this.age = 0;
     this.cameraIndex = 0;
@@ -402,35 +513,69 @@ export class Visuals {
     this.camera.fov = 59;
     this.camera.updateProjectionMatrix();
     this.mount(host);
-    this.track = this.renderer
-      ? createTrack(id, this.scene, this.quality, settings.dayCycle)
-      : getCourse(id);
+    this.track = settings.district
+      ? createDistrict(this.renderer ? this.scene : null, settings)
+      : this.renderer
+        ? createTrack(id, this.scene, this.quality, settings.dayCycle, settings.weather, settings)
+        : createTrack(id, null, this.quality, settings.dayCycle, settings.weather, settings);
     if (this.renderer) {
       this.camera.position.set(0, 4, 0);
       this.scene.add(this.camera);
-      this.cockpit = cockpitGroup();
+      this.cockpit = cockpitGroup(custom);
+      if (this.quality !== 'Low') {
+        this.mirrorCam = new T.PerspectiveCamera(52, 3.5, 0.1, 340);
+        this.mirrorTex = new T.WebGLRenderTarget(280, 80);
+        const frame = new T.Mesh(
+          new T.BoxGeometry(0.196, 0.062, 0.012),
+          new T.MeshBasicMaterial({ color: 0x090c14 }),
+        );
+        frame.position.set(0.125, 0.189, -0.433);
+        this.cockpit.add(frame);
+        const mirror = new T.Mesh(
+          new T.PlaneGeometry(0.187, 0.052),
+          new T.MeshBasicMaterial({ map: this.mirrorTex.texture }),
+        );
+        mirror.position.z = 0.0063;
+        mirror.scale.x = -1;
+        frame.add(mirror);
+      }
       this.camera.add(this.cockpit);
       this.initEffects();
       if (this.quality === 'Ultra')
         this.finishPass = finishPass(
           this.renderer,
           this.camera,
-          ['city', 'shore', 'future'].includes(this.track.theme),
+          settings.reflections !== false && this.track.climate.wet,
+          settings,
         );
       if (this.quality !== 'Low') {
         this.headlamp = new T.SpotLight(0xc9ebff, 185, 35, 0.46, 0.6, 1.4);
         this.scene.add(this.headlamp, this.headlamp.target);
       }
-    } else this.roadCanvas = new RoadCanvas(this.ctx, this.track.art, spec, custom);
+    } else if (!settings.district)
+      this.roadCanvas = new RoadCanvas(this.ctx, this.track.art, spec, custom);
     return this.track;
   }
   populate(sim, spec, custom = {}) {
     [...sim.drivers, ...sim.traffic].forEach((v, i) => {
-      const c = i ? CARS[(i * 2 + 1) % 15] : spec;
+      const works = sim.mode === 'works' ? CARS.filter((x) => x.make === spec.make && x !== spec) : [];
+      const c =
+        i && works.length
+          ? works[(i - 1) % works.length]
+          : i && sim.mode === 'duel'
+            ? CARS[24]
+            : i
+              ? CARS[(i * 3 + this.track.index + 1) % 25]
+              : spec;
       v.model = c.modelIndex;
       v.paint = i ? c.color : custom.paint || c.color;
       if (!this.renderer) return;
-      const m = makeCar(c, i ? {} : custom);
+      const m = makeCar(
+        c,
+        i
+          ? { distance: { Low: 14, Medium: 26, High: 38, Ultra: 48 }[this.quality] }
+          : { ...custom, driver: true },
+      );
       v.mesh = m;
       this.cars.push(m);
       this.scene.add(m);
@@ -453,7 +598,8 @@ export class Visuals {
   }
   cameraNext() {
     this.looking = false;
-    this.cameraIndex = (this.cameraIndex + 1) % 4;
+    const sequence = this.renderer ? [0, 1, 2, 3, 5, 6, 7] : [0, 1, 2, 3];
+    this.cameraIndex = sequence[(sequence.indexOf(this.cameraIndex) + 1) % sequence.length];
     this.first = true;
     return names[this.cameraIndex];
   }
@@ -498,7 +644,7 @@ export class Visuals {
     this.markIndex = 0;
     this.previous = null;
     this.rain = null;
-    if (this.trackId === 'valley') {
+    if ((this.track.climate.snow || this.track.climate.sand) && this.settings.weather !== false) {
       const count = this.quality === 'Low' ? 45 : 135;
       const p = new Float32Array(count * 6);
       const geo = new T.BufferGeometry();
@@ -506,8 +652,8 @@ export class Visuals {
       this.rain = new T.Points(
         geo,
         new T.PointsMaterial({
-          size: 0.085,
-          color: '#f4faff',
+          size: this.track.climate.sand ? 0.048 : 0.072,
+          color: this.track.climate.sand ? '#ffba73' : '#f4faff',
           transparent: true,
           opacity: 0.76,
           depthWrite: false,
@@ -524,7 +670,14 @@ export class Visuals {
   }
   fx(sim, pose, dt) {
     const sparks = sim.crashAge > 0.53;
-    const count = sparks ? 6 : sim.drifting ? 3 : sim.shortcut ? 2 : 0;
+    const spray =
+      sim.speed > 18 &&
+      this.settings.weather !== false &&
+      !sim.air &&
+      (this.track.climate.snow ||
+        this.track.climate.sand ||
+        this.track.climate.sample(this.age).wetness > 0.2);
+    const count = sparks ? 6 : sim.drifting ? 3 : sim.shortcut || spray ? 2 : 0;
     for (let i = 0; i < count; i++) {
       const k = this.slot++ % this.slots.length,
         s = this.slots[k],
@@ -534,13 +687,17 @@ export class Visuals {
         x: pose.x + Math.cos(a) * side - Math.sin(a) * 1.4,
         y: pose.y + 0.2,
         z: pose.z - Math.sin(a) * side - Math.cos(a) * 1.4,
-        life: 0.32 + Math.random() * 0.63,
+        life: (spray ? 0.08 : 0.32) + Math.random() * (spray ? 0.21 : 0.63),
         vx: (Math.random() - 0.5) * (sparks ? 12 : 2),
         vy: (sparks ? 5 : 1.4) * Math.random() + 0.4,
         vz: (Math.random() - 0.5) * 4,
       });
       this.colors.set(
-        sparks ? [1, 0.58, 0.18] : sim.shortcut ? [0.65, 0.52, 0.37] : [0.63, 0.69, 0.76],
+        sparks
+          ? [1, 0.58, 0.18]
+          : sim.shortcut || this.track.theme === 'desert'
+            ? [0.65, 0.52, 0.37]
+            : [0.63, 0.69, 0.76],
         k * 3,
       );
     }
@@ -555,7 +712,7 @@ export class Visuals {
     });
     this.particles.geometry.attributes.position.needsUpdate = true;
     this.particles.geometry.attributes.color.needsUpdate = true;
-    if (sim.drifting && !sim.air) {
+    if ((sim.drifting || this.trackId === 'valley') && !sim.air) {
       if (this.previous) {
         for (const side of [-0.72, 0.72]) {
           const a = this.previous,
@@ -580,8 +737,14 @@ export class Visuals {
     if (this.rain) {
       const arr = this.rain.geometry.attributes.position.array;
       this.rainSeed.forEach(([dx, dy, dz], i) => {
-        const x = pose.x + dx,
-          y = pose.y + ((((dy - this.age * 3) % 15) + 15) % 15),
+        const sand = this.track.climate.sand;
+        const x =
+            pose.x + (sand ? ((dx + 13 + this.age * 10) % 25) - 12.5 : dx + Math.sin(this.age + dy)),
+          y =
+            pose.y +
+            (sand
+              ? dy * 0.23 + Math.sin(this.age * 2 + dz) * 0.44
+              : (((dy - this.age * 3) % 15) + 15) % 15),
           z = pose.z + dz;
         arr.set([x, y, z, x + Math.sin(this.age + dz), y - 0.53, z + 0.12], i * 6);
       });
@@ -589,10 +752,11 @@ export class Visuals {
     }
   }
   replayPose(r) {
+    if (this.track.pos) return { x: r.x, y: 0, z: r.z, heading: r.heading };
     const a = this.track.sample(r.s);
     return {
       x: a.x + Math.cos(a.heading) * r.l,
-      y: a.y + r.h + (this.track.surfaceOffset?.(r.s, r.l) || 0),
+      y: a.y + r.h + (this.track.bank?.(r.s) || 0) * r.l + (this.track.surfaceOffset?.(r.s, r.l) || 0),
       z: a.z - Math.sin(a.heading) * r.l,
       heading: a.heading,
     };
@@ -600,13 +764,31 @@ export class Visuals {
   renderRace(sim, dt, record = null, peers = []) {
     this.resize();
     this.age += dt;
-    this.track.update?.(this.age, dt);
+    this.track.update?.(this.track.pos ? (record?.t ?? sim.time) : this.age, dt);
+    const f = (((sim.player.s / this.track.length) % 1) + 1) % 1;
+    if (this.renderer)
+      this.renderer.toneMappingExposure +=
+        ((f > 0.805 && f < 0.866 ? 1.57 : 1.17) - this.renderer.toneMappingExposure) *
+        Math.min(1, dt * 4);
     if (!this.renderer) {
+      if (this.track.pos) {
+        districtMap(
+          this.ctx,
+          this.track,
+          this.canvas.width,
+          this.canvas.height,
+          false,
+          record,
+          this.cameraIndex,
+          this.looking,
+        );
+        return;
+      }
       this.roadCanvas.draw(
         sim,
         this.track,
-        this.width,
-        this.height,
+        this.canvas.width,
+        this.canvas.height,
         this.looking ? 4 : this.cameraIndex,
         dt,
         record,
@@ -619,6 +801,15 @@ export class Visuals {
       const m = q.mesh;
       if (!m) continue;
       m.visible = q.active !== false;
+      if (
+        q !== sim.player &&
+        Math.abs(q.s - sim.player.s) > 290 &&
+        Math.hypot(m.position.x - this.camera.position.x, m.position.z - this.camera.position.z) > 330
+      ) {
+        const pos = this.track.sample(q.s);
+        if (Math.hypot(pos.x - this.camera.position.x, pos.z - this.camera.position.z) > 330)
+          m.visible = false;
+      }
       if (!m.visible) continue;
       const local = q === sim.player,
         p = local && record ? this.replayPose(record) : sim.pose(q);
@@ -633,20 +824,26 @@ export class Visuals {
       m.rotation.set(
         -pitch,
         p.heading + (local ? (record?.k ?? sim.skid) : 0) + (local && sim.trick === 'spin' ? phase : 0),
-        local && sim.trick === 'roll' ? phase : 0,
+        local && sim.trick === 'roll' ? phase : this.track.bank?.(q.s) || 0,
         'YXZ',
       );
       updateCarVisual(
         m,
         {
+          travel: local ? sim.suspension : null,
           accel: local ? sim.accel : 0,
+          impact: local && sim.landedAt ? Math.max(0, 1 - (sim.time - sim.landedAt) * 4) : 0,
+          lights: !local || !this.shot || this.shot > 0.31,
           speed: q.b.velocity.z,
           steer: local ? sim.steer : 0,
           brake: local && sim.braking,
           height: local ? (record?.h ?? sim.height) : 0,
           drift: local && sim.drifting,
-          boost: local && !!sim.boost,
+          boost: local ? sim.boost : q.boost,
+          dust: this.track.theme === 'desert',
+          wet: this.track.climate.sample(this.age).wetness > 0.21,
           damage: local ? sim.damage : 0,
+          darkness: this.track.darkness ?? Number(this.track.night),
           time: this.age,
         },
         dt,
@@ -677,32 +874,127 @@ export class Visuals {
     for (const [id, m] of this.peers) if (!peers.some((v) => v.id === id)) m.visible = false;
     const p = playerPose || sim.pose(),
       h = p.heading,
-      k = record ? 3 : this.looking ? 4 : this.cameraIndex;
-    const front = k === 1 || k === 2 || k === 4,
-      back = k === 4 ? 1.95 : k === 0 ? 7.3 : k === 3 ? 9.6 : k === 2 ? -1.04 : -0.24,
+      k = record ? (Math.floor(sim.t / 6) % 2 ? 7 : 3) : this.looking ? 4 : this.cameraIndex;
+    const front = k === 1 || k === 2 || k === 4 || k === 6,
+      back =
+        k === 5
+          ? 10.8
+          : k === 6
+            ? -2.26
+            : k === 7
+              ? 13
+              : k === 4
+                ? 1.95
+                : k === 0
+                  ? 6.65
+                  : k === 3
+                    ? 9.6
+                    : k === 2
+                      ? -0.79
+                      : -0.24,
       side = record ? 3.8 * Math.cos(sim.t * 0.55) : k === 3 ? 2.6 : 0,
-      up = k === 0 ? 2.95 : k === 3 ? 3.35 : k === 2 ? 0.87 : 1.1;
-    sim.player.mesh.visible = !front;
+      up =
+        k === 5
+          ? 3.51
+          : k === 6
+            ? 0.55
+            : k === 7
+              ? 11.5
+              : k === 0
+                ? 2.24
+                : k === 3
+                  ? 3.35
+                  : k === 2
+                    ? 1.003
+                    : 1.1;
+    sim.player.mesh.visible = !front || k === 2;
     this.cockpit.visible = k === 1;
+    if (k === 1) this.cockpit.userData.draw(sim);
     this.cockpit.userData.wheel.rotation.z = -sim.steer * 0.98;
-    const a = this.track.sample((record?.s ?? sim.player.s) + (k === 4 ? -19 : front ? 19 : 8)),
+    const a = this.track.pos
+        ? {
+            x: p.x + Math.sin(h) * (k === 4 ? -19 : 19),
+            y: 0,
+            z: p.z + Math.cos(h) * (k === 4 ? -19 : 19),
+            heading: h,
+          }
+        : this.track.sample((record?.s ?? sim.player.s) + (k === 4 ? -19 : front ? 19 : 8)),
       lane = record?.l ?? sim.player.lane;
     this.focus.set(
       a.x + Math.cos(a.heading) * lane,
-      (front ? a.y : p.y) + (front ? 0.98 : 0.51),
+      (front ? a.y : p.y) + (k === 2 ? -0.03 : front ? 0.98 : 0.51),
       a.z - Math.sin(a.heading) * lane,
     );
     this.camPos.set(
       p.x - Math.sin(h) * back + Math.cos(h) * side,
-      p.y + up + (sim.crashAge > 0 && !record ? (Math.random() - 0.5) * sim.crashAge * 0.36 : 0),
+      p.y +
+        up +
+        (sim.crashAge > 0 && !record && this.settings.shake !== false && !this.settings.reduce
+          ? (Math.random() - 0.5) * sim.crashAge * 0.36
+          : 0),
       p.z - Math.cos(h) * back - Math.sin(h) * side,
     );
+    if (this.photo) {
+      const v = this.photo,
+        a = h + v.yaw;
+      this.camera.position.set(p.x + Math.sin(a) * v.range, p.y + v.height, p.z + Math.cos(a) * v.range);
+      this.camera.lookAt(p.x, p.y + 0.61, p.z);
+      this.camera.fov = v.fov;
+      this.camera.updateProjectionMatrix();
+      sim.player.mesh.visible = true;
+      this.cockpit.visible = false;
+      if (this.finishPass)
+        this.finishPass.draw(this.scene, 0, Math.hypot(v.range, v.height - 0.61), v.aperture);
+      else this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    if (this.shot) {
+      const t = this.shot;
+      const offset = (x, y, z) =>
+        new T.Vector3(
+          p.x + Math.cos(h) * x + Math.sin(h) * z,
+          p.y + y,
+          p.z - Math.sin(h) * x + Math.cos(h) * z,
+        );
+      let eye, aim;
+      if (t < 1.32) {
+        eye = offset(1.62, 0.675, 3.55 + t * 0.79);
+        aim = offset(0.48, 0.545, 1.81);
+      } else if (t < 2.37) {
+        eye = offset(2.29, 0.42, 1.98 - (t - 1.32) * 0.99);
+        aim = offset(0.9, 0.38, 1.32);
+      } else {
+        const f = (t - 2.37) / 2.43,
+          a = 0.88 + (Math.PI - 0.88) * f,
+          d = 4.76 + 1.77 * f;
+        eye = offset(Math.sin(a) * d, 1.04 + 1.2 * f, Math.cos(a) * d);
+        aim = offset(0, 0.55, f * f * 7.4);
+        eye.y += Math.sin(Math.PI * f) * 1.08;
+      }
+      this.camera.position.copy(eye);
+      this.camera.lookAt(aim);
+      this.camera.fov = t < 2.37 ? 39 : 49;
+      this.camera.updateProjectionMatrix();
+      if (this.finishPass)
+        this.finishPass.draw(this.scene, 0, eye.distanceTo(aim), this.settings.reduce ? 0 : 0.43);
+      else this.renderer.render(this.scene, this.camera);
+      return;
+    }
     this.camera.position.lerp(this.camPos, this.first ? 1 : 1 - Math.exp(-dt * (front ? 32 : 12)));
     this.camera.lookAt(this.focus);
+    if (!this.settings.reduce && !record && k !== 7) {
+      this.camera.rotateZ((this.track.bank?.(sim.player.s) || 0) * 0.46 + sim.skid * 0.049);
+    }
+    const snap = this.first;
     this.first = false;
-    const fov = 55 + 13 * clamp(Math.abs(sim.speed) / (sim.stats.max || 60), 0, 1) + (sim.boost ? 5 : 0);
-    if (Math.abs(this.camera.fov - fov) > 0.12) {
-      this.camera.fov += (fov - this.camera.fov) * 0.15;
+    const fov =
+      (front ? 64 : 53) +
+      Number(this.settings.fov || 0) +
+      (this.settings.reduce
+        ? 0
+        : 10 * clamp(Math.abs(sim.speed) / (sim.stats.max || 60), 0, 1) + (sim.boost ? 5 : 0));
+    if (snap || Math.abs(this.camera.fov - fov) > 0.12) {
+      this.camera.fov += (fov - this.camera.fov) * (snap ? 1 : 1 - Math.exp(-dt * 9));
       this.camera.updateProjectionMatrix();
     }
     if (this.headlamp) {
@@ -714,8 +1006,27 @@ export class Visuals {
         target.y,
         target.z - Math.sin(target.heading) * lane,
       );
-      lamp.intensity = this.track.night ? 240 : 110;
+      const darkness = this.track.darkness ?? Number(this.track.night);
+      lamp.intensity = (85 + 230 * darkness) * (1 - 0.55 * sim.damage);
+      lamp.target.position.x -= Math.cos(h) * sim.steer * 1.98;
+      lamp.target.position.z += Math.sin(h) * sim.steer * 1.98;
     }
+    if (k === 1 && this.mirrorCam && (!this.adaptive || this.age >= (this.nextMirror || 0))) {
+      this.nextMirror = this.age + 1 / 30;
+      const camera = this.mirrorCam;
+      camera.position.set(p.x - Math.sin(h) * 1.7, p.y + 1.27, p.z - Math.cos(h) * 1.7);
+      camera.lookAt(p.x - Math.sin(h) * 16, p.y + 0.95, p.z - Math.cos(h) * 16);
+      this.renderer.setRenderTarget(this.mirrorTex);
+      this.renderer.render(this.scene, camera);
+      this.renderer.setRenderTarget(null);
+    }
+    if (this.finishPass)
+      this.finishPass.weather(
+        this.age,
+        this.settings.weather === false || this.settings.reduce
+          ? 0
+          : this.track.climate.sample(this.age).wetness,
+      );
     if (!record) this.fx(sim, p, dt);
     if (this.finishPass) this.finishPass.draw(this.scene, Math.abs(sim.speed) / sim.stats.max);
     else this.renderer.render(this.scene, this.camera);
@@ -723,16 +1034,20 @@ export class Visuals {
   adapt(dt) {
     if (!this.adaptive || !this.renderer || dt <= 0 || dt > 0.18) return;
     this.average = 0.98 * this.average + 0.02 * dt;
-    if (this.age > 2 && this.average > 0.035 && this.pixel > 0.65) {
-      this.pixel = Math.max(0.65, this.pixel - 0.08);
-      this.average = 0.023;
+    if (this.age < this.adaptAfter) return;
+    const target = this.settings.battery ? 1 / 30 : 1 / 60;
+    if (this.average > target * 1.19 && this.pixel > 0.61) {
+      this.pixel = Math.max(0.61, this.pixel * (this.average > target * 1.75 ? 0.84 : 0.929));
+      this.adaptAfter = this.age + 1.3;
+      this.average = target;
     } else if (
       this.age > 4 &&
-      this.average < 0.0166 &&
+      this.average < target * 1.021 &&
       this.pixel < Math.min(1.4, devicePixelRatio || 1)
     ) {
-      this.pixel += 0.025;
-      this.average = 0.021;
+      this.pixel = Math.min(this.pixel + 0.035, 1.4, devicePixelRatio || 1);
+      this.adaptAfter = this.age + 3;
+      this.average = target;
     }
   }
 }

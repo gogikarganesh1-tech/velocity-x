@@ -1,3 +1,8 @@
+import { dailyMission } from './strategy.js';
+import { ghostKey } from './ghost.js';
+import { week, contract, seasons, points, cupOrder } from './season.js';
+import { skies, weatherList } from './conditions.js';
+import { snapshot, decode, download } from './profile.js';
 import { TRACKS } from './course-data.js';
 import {
   CARS,
@@ -34,15 +39,27 @@ let visuals,
   room,
   lobbyTimer,
   showroomFrame;
-const track = () => TRACKS[selected],
+const track = () =>
+    mode === 'roam'
+      ? {
+          ...TRACKS[8],
+          title: 'Apex Bay',
+          country: 'Open district',
+          location: 'Apex Bay',
+          weather: 'Clear',
+          lengthKm: 0,
+        }
+      : TRACKS[selected],
   car = () => CARS.find((c) => c.id === profile.car) || CARS[0];
 const setup = (c) =>
   (profile.custom[c.id] ||= c.rounds
     ? { bodyKit: 2, spoiler: 1, wheels: 1, neon: '#34dfff' }
     : { spoiler: Number(c.modelIndex >= 7) });
 const number = (n) => n.toLocaleString();
-const carImage = (c) => './assets/models/rear-' + String(c.modelIndex + 1).padStart(2, '0') + '.webp';
-const image = (t) => (t.id === 'neon' ? './assets/neon-hero.webp' : './assets/track-' + t.id + '.webp');
+const art = (path) => window.VX_PACK?.url(path) || path;
+const carImage = (c) =>
+  art('./assets/models/rear-' + String(CARS.indexOf(c) + 1).padStart(2, '0') + '.webp');
+const image = (t) => art('./assets/track-' + t.id + '.webp');
 const modeName = () => MODES.find((m) => m.id === mode)?.name || 'Multiplayer';
 const button = (action, label, glyph = '', kind = '', value = '', disabled = false) =>
   '<button class="btn ' +
@@ -79,6 +96,7 @@ const meter = (v) =>
 const wallet = (n) => '<span class="wallet">' + icon('credit') + number(n) + '</span>';
 const footer = () =>
   '<footer class="footer"><div class="keyhelp"><span><kbd>W A S D</kbd> Drive</span><span><kbd>Space</kbd> Drift</span><span><kbd>Shift</kbd> Nitro</span></div><div>' +
+  link('driver', 'Driver', 'user') +
   link('help', 'Controls', 'pad') +
   link('board', 'Leaderboard', 'leader') +
   link('online', 'Multiplayer', 'network') +
@@ -93,7 +111,15 @@ function toast(message) {
 function persist() {
   if (!save(profile)) toast('Storage unavailable. Progress lasts for this session.');
 }
-const tour = [...TRACKS.slice(8), ...TRACKS.slice(0, 8)];
+const tour = [
+  TRACKS[8],
+  TRACKS[15],
+  TRACKS[14],
+  TRACKS[13],
+  ...TRACKS.slice(16),
+  ...TRACKS.slice(9, 13),
+  ...TRACKS.slice(0, 8),
+];
 function route(t) {
   const points = t.mapPoints.map((p) => [Math.round(p.x), Math.round(-p.z)]);
   const x = points.map((p) => p[0]),
@@ -129,8 +155,8 @@ function cards(list = tour, career = false) {
           route(t) +
           (active
             ? '<span class="sel">' + icon('check', 10) + ' Selected</span>'
-            : i >= 8
-              ? '<span class="sel fresh">NEW</span>'
+            : i >= 13
+              ? '<span class="sel fresh">' + String(i + 1).padStart(2, '0') + '</span>'
               : '') +
           '</div><div class="cardbody"><span class="loc">' +
           icon('pin', 12) +
@@ -171,47 +197,316 @@ function modeCards() {
     ).join('') +
     '<button class="modecard online-card" data-action="online">' +
     icon('network', 22) +
-    '<h3>Multiplayer</h3><p>Create or join a room with friends.</p></button></div>'
+    '<h3>Multiplayer</h3><p>Requires a separate running room server.</p></button></div>'
   );
 }
+let seasonIndex = 0,
+  assignment = null,
+  cup = null,
+  backup = null;
+function career4() {
+  const done = profile.events.filter((k) => k.startsWith(seasonIndex + '-')).length;
+  const [title, , goal, sky, weather] = seasons[seasonIndex];
+  return (
+    heading('Career', '<span class="pill">' + profile.events.length + ' / 100 events</span>') +
+    '<div class="seasonTabs">' +
+    seasons
+      .map(([label], i) =>
+        button(
+          'season',
+          String(i + 1).padStart(2, '0') + '  ' + label,
+          '',
+          i === seasonIndex ? 'primary' : '',
+          i,
+        ),
+      )
+      .join('') +
+    '</div>' +
+    '<div class="stage"><div><span class="glabel">Season 0' +
+    (seasonIndex + 1) +
+    ' · ' +
+    (weather === 'Circuit' ? 'Local weather' : weather) +
+    ' · ' +
+    (sky === 'Circuit' ? 'Local time' : sky) +
+    '</span><h2>' +
+    title +
+    '</h2><p>' +
+    goal +
+    ' · Earn 500 credits per new clear. Finish all twenty for a 3,000 credit finale.</p></div><b>' +
+    done +
+    ' / 20</b></div>' +
+    meter(5 * done) +
+    section('Race calendar') +
+    '<div class="calendar">' +
+    tour
+      .map((t, i) => {
+        const id = contract(seasonIndex, TRACKS.indexOf(t)).id;
+        return (
+          '<button data-action="seasonRace" data-value="' +
+          TRACKS.indexOf(t) +
+          '" class="round"><img alt="" src="' +
+          image(t) +
+          '"><div><span class="glabel">' +
+          String(i + 1).padStart(2, '0') +
+          ' / ' +
+          safe(t.country) +
+          '</span><h3>' +
+          safe(t.title) +
+          '</h3></div><strong>' +
+          (profile.events.includes(id) ? icon('check') : '›') +
+          '</strong></button>'
+        );
+      })
+      .join('') +
+    '</div>' +
+    footer()
+  );
+}
+function setupRace() {
+  const select = (k, title, choices) =>
+    '<div class="setting"><label for="custom-' +
+    k +
+    '">' +
+    title +
+    '</label><select data-setting="' +
+    k +
+    '" id="custom-' +
+    k +
+    '">' +
+    choices
+      .map((v) => '<option ' + (profile.settings[k] === v ? 'selected' : '') + '>' + v + '</option>')
+      .join('') +
+    '</select></div>';
+  show(
+    'setupRace',
+    'Race setup',
+    '<p>' +
+      safe(track().title) +
+      ' · ' +
+      safe(modeName()) +
+      '</p>' +
+      select('sky', 'Time of day', skies) +
+      select('forecast', 'Weather', weatherList) +
+      select('traffic', 'Traffic', ['Off', 'Light', 'Normal', 'Busy']) +
+      select('rivals', 'AI rivals', ['1', '2', '3', '4', '5', '6', '7']) +
+      select('driving', 'Driving style', ['Arcade', 'Sport', 'Simulation']) +
+      select('difficulty', 'Difficulty', [
+        'Beginner',
+        'Amateur',
+        'Professional',
+        'Expert',
+        'Legendary',
+      ]) +
+      '<p class="muted">Arcade has the most steering assistance. Sport adds weight transfer and slip. Simulation disables auto-centering and needs more careful braking.</p>' +
+      '<p class="muted">Circuit uses the regional lighting and weather. Seasons and specialist modes set their own event rules.</p><div class="actions">' +
+      button('start', 'Start race', 'play', 'primary') +
+      button('settings', 'Graphics & controls', 'settings') +
+      '</div>',
+  );
+}
+function history() {
+  show(
+    'history',
+    'Race history',
+    profile.records.length
+      ? profile.records
+          .slice(0, 60)
+          .map(
+            (r) =>
+              '<div class="rec"><div><b>' +
+              safe(
+                r.mode === 'roam' ? 'Apex Bay' : TRACKS.find((t) => t.id === r.track)?.title || r.track,
+              ) +
+              '</b><small>' +
+              safe(MODES.find((m) => m.id === r.mode)?.name || 'Multiplayer') +
+              ' · ' +
+              safe(CARS.find((c) => c.id === r.car)?.name || 'Car') +
+              ' · ' +
+              safe(new Date(r.date).toLocaleDateString()) +
+              '</small></div><div>' +
+              clock(r.time) +
+              (r.best ? '<small>Lap ' + clock(r.best) + '</small>' : '') +
+              '</div></div>',
+          )
+          .join('')
+      : '<p>Complete your first event to record a time.</p>',
+  );
+}
+function inspect() {
+  show(
+    'inspect',
+    'Inspect car',
+    '<p>' +
+      safe(CARS[vehicle].name) +
+      ' · ' +
+      CARS[vehicle].category +
+      '</p><div class="actions">' +
+      ['bonnet', 'boot', 'inside']
+        .map((k, i) =>
+          button(
+            'inspectPart',
+            k === 'inside'
+              ? visuals.inside
+                ? 'Exterior view'
+                : 'Interior view'
+              : (visuals[k] ? 'Close ' : 'Open ') + k,
+            'car',
+            '',
+            k,
+          ),
+        )
+        .join('') +
+      '</div><p class="muted">Drag the car to look around. Select Inspect to switch views again.</p>',
+  );
+}
+function compare() {
+  const row = (c) => {
+    const s = stats(c, setup(c));
+    return (
+      '<section><img alt="" src="' +
+      carImage(c) +
+      '"><h3>' +
+      c.name +
+      '</h3><p>' +
+      c.category +
+      ' · ' +
+      c.class +
+      '</p><p>' +
+      Math.round(s.max * 3.6) +
+      ' km/h<br>' +
+      s.accel.toFixed(1) +
+      ' m/s²<br>' +
+      Math.round(s.handling * 80) +
+      ' handling<br>' +
+      Math.round(s.nitro) +
+      ' nitro</p></section>'
+    );
+  };
+  const other = CARS[vehicle] === car() ? CARS[(vehicle + 1) % CARS.length] : car();
+  show(
+    'compare',
+    'Compare cars',
+    '<div class="compare4">' +
+      row(CARS[vehicle]) +
+      row(other) +
+      '</div><p class="muted">Select a car in the garage to compare it with your equipped car. For the equipped car, the next model is shown.</p>',
+  );
+}
+function photo() {
+  if (!visuals.renderer || !race.sim) return;
+  close();
+  race.keys.active = false;
+  const state = (visuals.photo = {
+    yaw: 2.4,
+    range: 5.95,
+    height: 1.53,
+    fov: 42,
+    aperture: visuals.finishPass ? 0.35 : 0,
+  });
+  $('#drive').classList.add('taking');
+  const panel = document.createElement('div');
+  panel.id = 'photo4';
+  panel.innerHTML =
+    [
+      ['yaw', 'Orbit', 0, 6.28],
+      ['range', 'Distance', 3.6, 16],
+      ['height', 'Height', 0.4, 8],
+      ['fov', 'FOV', 25, 80],
+      ...(visuals.finishPass ? [['aperture', 'Aperture', 0, 1]] : []),
+    ]
+      .map(
+        ([k, n, l, h]) =>
+          '<label>' +
+          n +
+          '<input type="range" min="' +
+          l +
+          '" max="' +
+          h +
+          '" value="' +
+          state[k] +
+          '" step=".01" data-photo="' +
+          k +
+          '"></label>',
+      )
+      .join('') +
+    '<div>' +
+    button('photoSave', 'Save', 'camera', 'primary') +
+    button('photoExit', 'Back', 'left') +
+    '</div>';
+  const paint = () => visuals.renderRace(race.sim, 0, null, race.racePeers());
+  panel.oninput = (e) => {
+    state[e.target.dataset.photo] = +e.target.value;
+    paint();
+  };
+  $('#drive').append(panel);
+  paint();
+}
+function leavePhoto() {
+  $('#photo4')?.remove();
+  $('#drive').classList.remove('taking');
+  visuals.photo = null;
+  visuals.first = true;
+  visuals.renderRace(race.sim, 0, null, race.racePeers());
+  race.keys.active = true;
+  paused();
+}
+
 function hub() {
   const t = track(),
     active = car(),
     raceType = MODES.find((m) => m.id === mode),
     modeCount = MODES.length + 1;
   const today = Math.min(2, profile.daily[day()] || 0);
-  return `<div class="race-layout">
-  <section class="hero">
-   <div class="hero-bg" style="background-image:url(${selected ? image(t) : './assets/tokyo-hero.webp'})"></div>
-   <div class="edition"><i></i>WORLD TOUR &nbsp; / &nbsp; 02</div>
-   <div class="herocopy">
-    <span class="glabel">${safe(t.weather)} · ${safe(t.country)}</span>
-    <h1 class="${t.title.length > 14 ? 'long' : ''}">${t.id === 'neon' ? 'Neon <br>Night City' : safe(t.title)}</h1>
-    <div class="meta">${meta('pin', safe(t.location))}${meta('road', t.lengthKm.toFixed(2) + ' km')}</div>
-    <div class="actions">${button('start', 'Start race', 'play', 'primary')}${button('modes', 'Change mode', 'layers', 'secondary')}</div>
-   </div>
-   <div class="pager"><small>${tour.indexOf(t) + 1} / ${TRACKS.length}</small>${small('prev', 'Previous circuit', 'left')}${small('next', 'Next circuit', 'right')}</div>
-  </section>
-  <aside class="race-sidebar" aria-label="Race setup">
-   <button class="setup-card" data-action="modes">
-    <span class="glabel">Race mode</span>
-    <strong>${icon(raceType.icon, 20)}${raceType.name}</strong>
-    <span>${raceType.desc}</span>
-    <span class="setup-link">${modeCount} modes ${icon('right', 15)}</span>
-   </button>
-   <button class="setup-card setup-car" data-action="garage">
-    <span class="glabel">Active car · Class ${active.class}</span>
-    <strong>${active.name}</strong>
-    <img src="${carImage(active)}" alt="">
-    <span class="setup-link">Open garage ${icon('right', 15)}</span>
-   </button>
-  </aside>
+  const spec = stats(active, setup(active));
+  return `<section class="apexHero" aria-label="Apex showroom">
+  <div id="modelPreview" aria-label="Drag to rotate ${active.name}" style="background-image:url(${carImage(active)})"></div>
+  <div class="apexL">
+    <div class="eyebrow"><i></i> BEYOND LIMITS <em>/</em> 06</div>
+    <button data-action="modes" class="apexMode">${icon(raceType.icon, 18)} ${raceType.name} ${icon('right', 14)}</button>
+    <h1 class="${t.title.length > 17 ? 'smaller' : ''}">${mode === 'roam' ? 'Apex Bay' : t.id === 'neon' ? 'Neon <br>Night City' : safe(t.title)}</h1>
+    <div class="apexMeta">${meta('pin', safe(t.country))}${meta('road', mode === 'roam' ? '12 gates' : (t.lengthKm * (mode === 'descent' ? 0.72 : 1)).toFixed(2) + ' km')}${meta(t.weather.includes('rain') ? 'rain' : 'sun', safe(profile.settings.forecast === 'Circuit' ? t.weather : profile.settings.forecast))}</div>
+    <div class="apexGo">${button('start', 'Start race', 'play', 'primary')}${button('raceSettings', 'Race setup', 'settings', 'secondary')}</div>
+  </div>
+  <div class="apexCorner">${small('prev', 'Previous circuit', 'left')}<span>${String(tour.indexOf(TRACKS[selected]) + 1).padStart(2, '0')} <em>/ 20</em></span>${small('next', 'Next circuit', 'right')}</div>
+  <div class="apexDock">
+   <button data-action="garage" aria-label="Open garage"><i>${active.class}</i><div><small>${active.category} &nbsp; / &nbsp; ${active.drive}</small><strong>${active.name}</strong></div>${icon('right', 18)}</button>
+   <div class="apexStats"><div><small>Top speed</small><strong>${Math.round(spec.max * 3.6)} <b>KM/H</b></strong></div><div><small>Handling</small><strong>${Math.round(spec.handling * 80)}</strong></div><div><small>Nitro</small><strong>${Math.round(spec.nitro)}</strong></div></div>
+  </div></section>
+ <div class="launch6" aria-label="Featured events">
+ ${[
+   ['police', 'Hot pursuit', '5 wanted levels', 'siren'],
+   ['endurance', 'Endurance', 'Pit strategy', 'clock'],
+   ['roam', 'Apex Bay', '12 light gates', 'pin'],
+   ['online', 'Online', 'Find a race', 'network'],
+ ]
+   .map(
+     ([id, title, subtitle, glyph]) =>
+       `<button data-action="${id === 'online' ? 'online' : 'mode'}" data-value="${id}">${icon(glyph, 21)}<span><strong>${title}</strong><small>${subtitle}</small></span>${icon('right', 14)}</button>`,
+   )
+   .join('')}
  </div>
- ${section('World circuits')}${cards()}
+ <div class="regionsTitle">${section('World circuits')}<div class="filters" aria-label="Filter circuits">${[
+   ['all', 'All 20'],
+   ['india', 'India'],
+   ['night', 'Night'],
+   ['wild', 'Nature'],
+ ]
+   .map(
+     ([k, t]) =>
+       '<button data-action="filter" data-value="' +
+       k +
+       '" aria-pressed="' +
+       (k === 'all') +
+       '">' +
+       t +
+       '</button>',
+   )
+   .join('')}</div></div>${cards()}
+ <section class="panel daily-card"><div><span class="glabel">Mission of the day</span><h3>${dailyMission().name}</h3><span class="muted">${dailyMission().text}</span></div><div class="row">${profile.missionDay === day() ? 'Completed' : wallet(750)}</div></section>
  <section class="panel daily-card" aria-label="Daily challenge">
   <div><span class="glabel">Daily challenge</span><h3>Double finish</h3><span class="muted">Complete two events today</span></div>
   <div><div class="row"><b>${today} / 2</b>${wallet(400)}</div>${meter(today * 50)}</div>
- </section>${footer()}`;
+ </section><section class="panel daily-card"><div><span class="glabel">Weekly challenge</span><h3>Seven finishes</h3><span class="muted">Complete seven events this week</span></div><div><div class="row"><b>${Math.min(7, profile.weekly[week()] || 0)} / 7</b>${wallet(1400)}</div>${meter(((profile.weekly[week()] || 0) * 100) / 7)}</div></section>${footer()}`;
 }
 function garage() {
   const c = CARS[vehicle],
@@ -252,7 +547,10 @@ function garage() {
     '</span><h2 class="modelname">' +
     c.name +
     '</h2></div><div class="garagefoot row"><small>Drag to rotate</small>' +
-    button('doors', 'Open doors', 'car') +
+    button('zoom', 'Zoom') +
+    button('lamps', 'Lights off') +
+    button('ignition', 'Rev', 'bolt') +
+    button('doors', 'Doors', 'car') +
     '</div></div><section class="panel"><span class="glabel">Performance</span><h3>' +
     c.name +
     '</h3>' +
@@ -260,7 +558,15 @@ function garage() {
     stat('Acceleration', s.accel.toFixed(1), s.accel * 4) +
     stat('Handling', Math.round(s.handling * 80), s.handling * 72) +
     stat('Nitro', Math.round(s.nitro), s.nitro) +
-    '<p class="muted">Speed in km/h · Acceleration in m/s²</p><div class="actions">' +
+    '<p class="muted">' +
+    c.category +
+    ' · ' +
+    c.drive +
+    '<br>' +
+    c.make +
+    ' · km/h · m/s²</p><div class="actions">' +
+    button('inspect', 'Inspect', 'camera') +
+    button('compare', 'Compare', 'layers') +
     (!unlocked(profile, c)
       ? button(
           'career',
@@ -318,19 +624,80 @@ function garage() {
       )
       .join('') +
     '</div>' +
+    options('finish', 'Finish', [
+      [0, 'Metallic'],
+      [1, 'Matte'],
+      [2, 'Chrome'],
+      [3, 'Pearl'],
+      [4, 'Gloss'],
+    ]) +
+    options('stripe', 'Racing stripes', [
+      [0, 'None'],
+      [1, 'White'],
+      [2, 'Carbon'],
+    ]) +
+    options('tint', 'Glass', [
+      [0, 'Smoke'],
+      [1, 'Clear'],
+      [2, 'Midnight'],
+    ]) +
+    options('compound', 'Tyre compound', [
+      [0, 'Road'],
+      [1, 'Dry slick'],
+      [2, 'Wet'],
+    ]) +
+    options('wrap', 'Full wrap', [
+      [0, 'Paint'],
+      [1, 'Glacier'],
+      [2, 'Afterburn'],
+    ]) +
+    options('vinyl', 'Side vinyl', [
+      [0, 'None'],
+      [1, 'Gold pinstripe'],
+      [2, 'Carbon slashes'],
+    ]) +
+    (c.category === 'Electric'
+      ? ''
+      : options('pipe', 'Exhaust tips', [
+          [0, 'Titanium'],
+          [1, 'Graphite'],
+          [2, 'Bronze'],
+        ])) +
+    '<label class="formlabel" for="plate5">Registration plate</label><div class="row"><input id="plate5" maxlength="9" placeholder="VX  06" value="' +
+    safe(v.plate || '') +
+    '">' +
+    button('plate5', 'Apply', 'check') +
+    '</div>' +
+    options('height', 'Ride height', [
+      [0, 'Standard'],
+      [1, 'Sport'],
+      [2, 'Low'],
+    ]) +
+    options('interior', 'Interior', [
+      [0, 'Graphite'],
+      [1, 'Crimson'],
+      [2, 'Saddle'],
+    ]) +
     options('wheels', 'Wheels', [
       [0, 'Alloy'],
       [1, 'Graphite'],
       [2, 'Bronze'],
     ]) +
+    options('rimStyle', 'Rim profile', [
+      [0, 'Standard'],
+      [1, 'Centre lock'],
+      [2, 'Aero disc'],
+    ]) +
     options('bodyKit', 'Body kit', [
       [0, 'Standard'],
       [1, 'Sport'],
       [2, 'Aero'],
+      [3, 'Clubsport'],
     ]) +
     options('spoiler', 'Rear wing', [
       [0, 'Street'],
       [1, 'Track'],
+      [2, 'GT wing'],
     ]) +
     options('neon', 'Underglow', [
       [0, 'Off'],
@@ -361,19 +728,34 @@ function ready() {
       ),
     finished: (r) => {
       result = r;
-      prize = reward(profile, result);
+      if (cup && r.mode === 'tour') {
+        cup.out = !r.complete || r.place > [4, 3, 2, 2, 1][cup.i];
+        if (!cup.out && cup.i === 4) {
+          profile.tournaments++;
+          profile.credits += 3300;
+        }
+      }
+      if (cup && ['cup', 'works'].includes(r.mode)) {
+        cup.score += points(r.place);
+        if (cup.i === 2 && cup.score >= 21) {
+          profile.cups++;
+          profile.credits += 1800;
+        }
+      }
+      prize = reward(profile, result, assignment);
       persist();
       results();
     },
   });
 }
 function draw(reset = false) {
+  document.body.classList.toggle('calm', !!profile.settings.reduce);
   cancelAnimationFrame(showroomFrame);
   if (visuals?.kind === 'garage') visuals.clean();
   $('#top').innerHTML =
     '<button class="brand" data-action="hub" aria-label="Velocity X race hub">' +
     logo +
-    '<span>VELOCITY<i>X</i></span><b class="version">2.0</b></button><nav aria-label="Main navigation">' +
+    '<span>VELOCITY <i>X</i></span><b class="version">6.0</b></button><nav aria-label="Main navigation">' +
     [
       ['hub', 'Race hub', 'hub'],
       ['events', 'Modes', 'layers'],
@@ -409,21 +791,12 @@ function draw(reset = false) {
         : page === 'events'
           ? heading('Game modes') + modeCards() + footer()
           : page === 'career'
-            ? heading(
-                'Career championship',
-                '<span class="pill">' +
-                  profile.careerCleared.length +
-                  ' / ' +
-                  TRACKS.length +
-                  ' rounds</span>',
-              ) +
-              '<p class="muted">Race the rounds in any order. Finish in the top three to clear a round. Unlock Class X cars at 1, 3 and 5 clears.</p>' +
-              cards(TRACKS, true) +
-              footer()
+            ? career4()
             : heading('World circuits', button('hub', 'Race hub', 'hub')) + cards() + footer();
   $('#menu').innerHTML = '<div class="wrap">' + content + '</div>';
+  if (page === 'hub') $('#menu .wrap').classList.add('home5');
   if (reset) window.scrollTo(0, 0);
-  const host = $('#garage');
+  const host = $('#garage') || $('#modelPreview');
   if (!host) return;
   let last = 0;
   const frame = (now) => {
@@ -434,14 +807,34 @@ function draw(reset = false) {
       document.hidden ||
       r.bottom < 0 ||
       r.top > innerHeight ||
-      now - last < (visuals && !visuals.renderer ? 110 : 32)
+      now - last <
+        (host.id === 'modelPreview'
+          ? profile.settings.battery
+            ? 132
+            : 40
+          : visuals && !visuals.renderer
+            ? 132
+            : 32)
     )
       return;
     ready();
     if (visuals.host !== host) {
-      const c = CARS[vehicle];
-      visuals.garage(host, c, setup(c), profile.settings);
+      const mini = host.id === 'modelPreview';
+      if (mini && !visuals.renderer) {
+        cancelAnimationFrame(showroomFrame);
+        return;
+      }
+      const c = mini ? car() : CARS[vehicle];
+      visuals.garage(host, c, setup(c), profile.settings, mini);
     }
+    if (
+      visuals.cpuOnly &&
+      visuals.hold <= 0 &&
+      visuals.car?.userData.vehicle.high &&
+      now - last < 350 &&
+      host.id === 'modelPreview'
+    )
+      return;
     visuals.frameGarage(Math.min(0.07, (now - last) / 1000));
     last = now;
   };
@@ -485,6 +878,7 @@ function details() {
       safe(t.description) +
       '</p><div class="actions">' +
       button('start', 'Start race', 'play', 'primary') +
+      button('raceSettings', 'Setup', 'settings') +
       button('modes', 'Game modes', 'layers') +
       '</div>',
   );
@@ -496,7 +890,8 @@ function help() {
   show(
     'help',
     'Driving controls',
-    '<div class="rec">Accelerate / brake & reverse <b>W / S or ↑ / ↓</b></div><div class="rec">Steer <b>A / D or ← / →</b></div><div class="rec">Drift / nitro <b>Space / Shift</b></div><div class="rec">Look back <b>V</b></div><div class="rec">Camera / reset / pause <b>C / R / Esc</b></div><p>Hold drift while steering. Tap nitro again during the timing window for perfect nitro or a full-bar shockwave. Hold drift on a straight ramp for a 360. Angled ramps trigger barrel rolls.</p><p>On mobile, rotate to landscape and use both thumbs. On gamepad use the left stick and triggers, A for nitro, X for drift, Y for camera, View to reset and Menu to pause.</p>',
+    '<p>Endurance • Press P or tap PIT before the end of lap 3. You stop at the line for fuel, tyres and repairs. Tap again before the line to cancel. Empty tanks limit speed.</p><p>In Apex Bay, follow the cyan gates on the minimap. Steer freely at intersections. Use R to return to the start. Find twelve gates to finish or end your drive from Pause.</p>' +
+      '<div class="rec">Manual shift <b>Q / E</b></div><div class="rec">Accelerate / brake & reverse <b>W / S or ↑ / ↓</b></div><div class="rec">Steer <b>A / D or ← / →</b></div><div class="rec">Drift / nitro <b>Space / Shift</b></div><div class="rec">Look back <b>V</b></div><div class="rec">Camera / reset / pause <b>C / R / Esc</b></div><p>Hold drift while steering. Tap nitro again during the timing window for perfect nitro or a full-bar shockwave. Hold drift on a straight ramp for a 360. Angled ramps trigger barrel rolls.</p><p>On mobile, rotate to landscape and use both thumbs. On gamepad use the left stick and triggers, A for nitro, X for drift, Y for camera, View to reset and Menu to pause.</p>',
   );
 }
 function settings() {
@@ -544,17 +939,49 @@ function settings() {
   show(
     'settings',
     'Settings',
-    select('quality', 'Graphics quality', ['Auto', 'Low', 'Medium', 'High', 'Ultra']) +
-      select('difficulty', 'AI difficulty', ['Easy', 'Normal', 'Hard']) +
+    select('quality', 'Graphics quality', ['Auto', 'Eco', 'Low', 'Medium', 'High', 'Ultra', 'Extreme']) +
+      '<p class="muted">Eco uses a lighter 2D race view. Auto chooses Eco for software graphics. Choose Medium or higher for full 3D on those systems.</p>' +
+      select('driving', 'Driving style', ['Arcade', 'Sport', 'Simulation']) +
+      check('battery', 'Battery saver · 30 FPS cap') +
+      select('difficulty', 'AI difficulty', [
+        'Beginner',
+        'Amateur',
+        'Professional',
+        'Expert',
+        'Legendary',
+      ]) +
+      select('fov', 'Camera FOV offset', ['-5', '0', '6', '12']) +
+      check('manual', 'Manual gears · Q / E') +
+      check('autoDifficulty', 'Adaptive opponents') +
+      check('shake', 'Crash camera shake') +
+      check('reduce', 'Reduce motion & flashes') +
+      button('raceSettings', 'Race setup', 'settings') +
+      button('driver', 'Progress & saves', 'user') +
+      check('cinema', 'Race introduction') +
+      check('showFPS', 'Frame rate display') +
+      check('shadows', 'Dynamic shadows · High / Ultra') +
+      check('weather', 'Weather particles') +
+      check('reflections', 'Road reflections · Ultra') +
+      check('bloom', 'Bloom · Ultra') +
+      check('blur', 'Speed blur · Ultra') +
+      check('ao', 'Ambient occlusion · Ultra') +
       check('dayCycle', 'Day / night cycle (3D)') +
       check('assist', 'Steering assist') +
       check('autoGas', 'Touch auto-accelerate') +
       check('tilt', 'Tilt steering') +
       check('haptics', 'Collision vibration') +
       range('master', 'Master volume') +
+      range('engineMix', 'Engine') +
+      range('ambientMix', 'Wind & weather') +
       range('music', 'Music') +
       range('effects', 'Sound effects') +
       '<div class="actions">' +
+      (!window.VX_PACK &&
+      !window.Capacitor?.isNativePlatform?.() &&
+      isSecureContext &&
+      'serviceWorker' in navigator
+        ? button('offline', 'Download all cars · Offline', 'car')
+        : '') +
       button('fullscreen', 'Full screen', 'screen') +
       button('driver', 'Driver profile', 'user') +
       button('help', 'Controls', 'pad') +
@@ -576,6 +1003,11 @@ function driver() {
       ' wins</p>' +
       meter((profile.xp % 500) / 5) +
       '<div class="actions">' +
+      button('history', 'History', 'clock') +
+      button('cloud', 'Cloud save', 'network') +
+      button('export', 'Export save', 'car') +
+      button('import', 'Import save', 'user') +
+      '<input id="importFile" type="file" accept=".json,application/json" hidden>' +
       button('ach', 'Achievements', 'trophy') +
       button('board', 'Leaderboard', 'leader') +
       '</div>',
@@ -595,7 +1027,9 @@ function board(t = track().id, m = 'quick') {
           '<option value="' + x.id + '" ' + (x.id === t ? 'selected' : '') + '>' + x.title + '</option>',
       ).join('') +
       '</select><select id="boardMode" aria-label="Leaderboard event">' +
-      MODES.filter((x) => ['quick', 'classic', 'career', 'trial'].includes(x.id))
+      MODES.filter((x) =>
+        ['quick', 'classic', 'career', 'trial', 'drag', 'checkpoint', 'endurance'].includes(x.id),
+      )
         .map(
           (x) =>
             '<option value="' +
@@ -630,7 +1064,17 @@ function upgrades() {
   show(
     'upgrades',
     c.name + ' upgrades',
-    ['engine', 'acceleration', 'handling', 'nitro']
+    [
+      'engine',
+      'acceleration',
+      'handling',
+      'nitro',
+      'turbo',
+      'tyres',
+      'brakes',
+      'suspension',
+      'transmission',
+    ]
       .map((k) => {
         const n = u[k] || 0,
           cost = 200 + 200 * n;
@@ -667,9 +1111,10 @@ function paused() {
       modeName() +
       '</p><div class="actions">' +
       button('resume', 'Resume race', 'play', 'primary') +
+      (visuals.renderer ? button('photo', 'Photo mode', 'camera') : '') +
       button('start', 'Restart', 'flag') +
       button('exit', 'Race hub', 'hub') +
-      (race.mode === 'free' ? button('endDrive', 'Finish drive', 'check') : '') +
+      (['free', 'roam'].includes(race.mode) ? button('endDrive', 'Finish drive', 'check') : '') +
       '</div>',
   );
 }
@@ -682,8 +1127,22 @@ function results() {
       safe(track().title) +
       '</span><h3 class="result">' +
       safe(r.reason) +
+      (r.competitive && r.podium && r.mode !== 'multi'
+        ? '</h3><div class="podium4">' +
+          r.podium
+            .map(
+              (n, i) =>
+                '<div class="pod' + i + '"><small>' + safe(n) + '</small><b>' + (i + 1) + '</b></div>',
+            )
+            .join('') +
+          '</div><h3 hidden>'
+        : '') +
       '</h3><p>' +
-      (r.competitive ? 'Position ' + r.place : modeName()) +
+      (r.mode === 'roam' && r.win
+        ? 'All twelve gates discovered'
+        : r.competitive
+          ? 'Position ' + r.place
+          : modeName()) +
       '</p><div class="facts"><div><small>Time</small><b>' +
       clock(r.time) +
       '</b></div><div><small>Drift points</small><b>' +
@@ -695,15 +1154,50 @@ function results() {
       ' race credits · ' +
       prize.xp +
       ' XP' +
+      (prize.mission ? ' · Daily mission +750' : '') +
       (prize.daily ? ' · Daily bonus +400' : '') +
+      (prize.weekly ? ' · Weekly bonus +1,400' : '') +
+      (prize.seasonPrize ? ' · Season bonus +' + prize.seasonPrize : '') +
+      '</p><p>' +
+      r.near +
+      ' near misses · ' +
+      r.airtime.toFixed(1) +
+      ' s airtime · ' +
+      r.style +
+      ' style points' +
+      (cup && r.mode === 'tour'
+        ? '</p><h3>Elimination ' +
+          (cup.i + 1) +
+          ' / 5</h3><p>' +
+          (cup.out
+            ? 'Eliminated'
+            : cup.i === 4
+              ? 'Tournament won · +3,300 credits'
+              : 'Qualified · next target P' + [4, 3, 2, 2, 1][cup.i + 1])
+        : cup
+          ? '</p><h3>Round ' +
+            (cup.i + 1) +
+            ' / 3 · ' +
+            cup.score +
+            ' points</h3><p>' +
+            (cup.i === 2
+              ? cup.score >= 21
+                ? 'Cup won · +1,800 credits'
+                : '21 points needed for the cup'
+              : 'Target · 21 points')
+          : '') +
       '</p>' +
       (r.lapTimes?.length ? '<p>Best lap · ' + clock(Math.min(...r.lapTimes)) + '</p>' : '') +
       (prize.cars.length ? '<p class="glabel">New car · ' + prize.cars.join(', ') + '</p>' : '') +
       (r.ghostSaved ? '<p>New personal-best ghost saved for this circuit.</p>' : '') +
       (prize.achievements.length ? '<p>Unlocked · ' + prize.achievements.join(', ') + '</p>' : '') +
       '<div class="actions">' +
+      (cup && !cup.out && cup.i < cup.order.length - 1
+        ? button('cupNext', 'Next round', 'play', 'primary')
+        : '') +
+      (assignment ? button('calendar', 'Race calendar', 'trophy') : '') +
       button('exit', 'Race hub', 'hub', 'primary') +
-      (r.mode === 'multi' ? '' : button('start', 'Race again', 'flag')) +
+      (r.mode === 'multi' ? '' : button('start', cup ? 'Restart cup' : 'Race again', 'flag')) +
       button('replay', 'Replay', 'camera', '', '', race.sim.replay.length < 2) +
       '</div>',
   );
@@ -713,9 +1207,40 @@ async function start(network = null) {
   close();
   ready();
   cancelAnimationFrame(showroomFrame);
-  await race.start(track(), network ? 'multi' : mode, car(), network);
+  if (!network && ['cup', 'works', 'tour'].includes(mode)) {
+    const startIndex = cup?.order[0] ?? selected;
+    selected = startIndex;
+    cup = {
+      score: 0,
+      i: 0,
+      order:
+        mode === 'tour' ? [0, 4, 9, 13, 17].map((i) => (startIndex + i) % 20) : cupOrder(startIndex),
+    };
+  }
+  await race.start(
+    track(),
+    network ? 'multi' : mode,
+    car(),
+    network,
+    network
+      ? { sky: 'Circuit', forecast: 'Circuit' }
+      : mode === 'tour'
+        ? { rivals: '5' }
+        : mode === 'descent'
+          ? { descent: true, traffic: 'Light', sky: 'Sunrise' }
+          : mode === 'storm'
+            ? { forecast: 'Thunderstorm', sky: 'Midnight' }
+            : mode === 'roam'
+              ? { district: true, sky: 'Night', forecast: 'Clear' }
+              : assignment
+                ? { ...assignment, rivals: '5', traffic: 'Normal' }
+                : {},
+  );
 }
 function exit() {
+  if (assignment) mode = 'classic';
+  assignment = null;
+  cup = null;
   if (room) {
     room.leave();
     room = null;
@@ -728,17 +1253,59 @@ function exit() {
   page = 'hub';
   draw(true);
 }
+const serviceURL = () => {
+  try {
+    return localStorage.getItem('vx6.service') || '';
+  } catch {
+    return '';
+  }
+};
+function serviceInput() {
+  return (
+    '<label for="server">Server address</label><input id="server" type="url" placeholder="https://your-server" required value="' +
+    safe(serviceURL()) +
+    '">'
+  );
+}
+function service() {
+  const net = new RoomClient($('#server').value.trim());
+  const u = new URL(net.base);
+  if (u.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))
+    throw Error('Use HTTPS or localhost for driver backups.');
+  return net;
+}
+function remember(net) {
+  try {
+    localStorage.setItem('vx6.service', net.base);
+  } catch {}
+}
+let linkInfo = null;
+function cloud() {
+  show(
+    'cloud',
+    'Cloud save',
+    `<p>Back up this driver and ghosts on a trusted Velocity X server. A private driver key lets you restore progress on another device. Anyone with the key can read and change the save.</p>
+ <form id="cloudForm">${serviceInput()}<label for="cloudKey">Private driver key</label><input type="password" id="cloudKey" autocomplete="off" maxlength="48" placeholder="Leave blank for a new backup">
+ <div class="actions"><button class="btn primary" value="backup">Back up</button><button class="btn" value="restore">Load backup</button></div>
+ <p class="muted">Load an existing backup once before updating it on a new device. No server? Use Export save in Driver profile.</p><p role="status" id="cloudStatus"></p></form>`,
+  );
+  if (linkInfo?.base === $('#server').value) $('#cloudKey').value = linkInfo.key;
+}
 function online() {
   show(
     'online',
-    'Multiplayer rooms',
-    '<p>Connect to a room server to race real drivers. Leave the room code blank to create a room.</p><form id="roomForm"><div class="setting"><label for="server">Server address</label><input id="server" type="url" placeholder="https://room-server" required></div><div class="setting"><label for="roomCode">Room code</label><input id="roomCode" maxlength="6" placeholder="ABC123"></div><div class="actions"><button class="btn primary" type="submit">Connect</button></div><p id="roomStatus" role="status"></p></form><p class="muted">The source download includes the room server and setup instructions.</p>',
+    'Online racing',
+    `<p>${safe(TRACKS[selected].title)} · 2 laps</p>
+ <form id="roomForm">${serviceInput()}<div class="actions"><button class="btn primary" type="submit" value="match">Find race</button><button class="btn" type="submit" value="board">Public times</button></div>
+ <p class="muted">Public matches start automatically when a second driver joins this circuit. Your name and finish time appear on this server’s leaderboard.</p>
+ <label for="roomCode">Private room</label><input id="roomCode" maxlength="6" placeholder="Leave blank to create">
+ <div class="actions"><button class="btn" type="submit" value="private">Create or join</button></div><p id="roomStatus" role="status"></p></form><p class="muted">Use the same Velocity X server as your friends. GitHub Pages hosts solo play. The server is included in the source.</p>`,
   );
 }
 function lobby(v) {
   show(
     'lobby',
-    'Room ' + v.room,
+    v.public ? 'Public match' : 'Room ' + safe(v.room),
     '<p>' +
       safe(TRACKS.find((t) => t.id === v.track)?.title || v.track) +
       ' · 2 laps</p>' +
@@ -753,12 +1320,16 @@ function lobby(v) {
         )
         .join('') +
       '<div class="actions">' +
-      (v.host === v.id
+      (!v.public && v.host === v.id
         ? button('roomStart', 'Start race', 'play', 'primary', '', v.players.length < 2)
         : '') +
       button('close', 'Leave room', 'close') +
       '</div>' +
-      (v.players.length < 2 ? '<p>Share the server address and room code with another driver.</p>' : ''),
+      (v.public
+        ? '<p>Waiting for a second driver on this circuit…</p>'
+        : v.players.length < 2
+          ? '<p>Share the server address and room code with another driver.</p>'
+          : ''),
   );
 }
 async function poll() {
@@ -770,10 +1341,17 @@ async function poll() {
     if (v.start) {
       clearInterval(lobbyTimer);
       selected = TRACKS.findIndex((t) => t.id === v.track);
+      if (selected < 0) {
+        selected = 8;
+        throw Error('Unknown track');
+      }
+      mode = 'quick';
+      assignment = null;
+      cup = null;
       await start(net);
     } else if (
       v.players.length !== document.querySelectorAll('#dialog .rec').length ||
-      (v.host === v.id && !$('#dialog [data-action=roomStart]'))
+      (!v.public && v.host === v.id && !$('#dialog [data-action=roomStart]'))
     )
       lobby(v);
   } catch {
@@ -788,35 +1366,137 @@ document.addEventListener('submit', async (e) => {
     persist();
     driver();
   }
+  if (e.target.id === 'cloudForm') {
+    e.preventDefault();
+    const form = e.target,
+      key = $('#cloudKey').value.trim(),
+      status = $('#cloudStatus');
+    const disabled = (val) => form.querySelectorAll('input,button').forEach((b) => (b.disabled = val));
+    try {
+      const net = service();
+      disabled(true);
+      status.textContent = 'Connecting…';
+      if (e.submitter?.value === 'restore') {
+        const r = await net.post('/restore', { key });
+        if (!form.isConnected) return;
+        backup = decode(JSON.stringify(r.data));
+        backup.link = { base: net.base, key, revision: r.revision };
+        remember(net);
+        show(
+          'restore',
+          'Restore driver',
+          '<p>Replace this driver with ' +
+            safe(backup.profile.name) +
+            ' and ' +
+            number(backup.profile.credits) +
+            ' credits?</p><div class="actions">' +
+            button('confirmImport', 'Restore', 'check', 'primary') +
+            button('close', 'Cancel') +
+            '</div>',
+        );
+      } else {
+        if (key && (key !== linkInfo?.key || net.base !== linkInfo.base))
+          throw Error('Load this backup before updating it.');
+        const r = await net.post('/backup', {
+          key,
+          revision: key ? linkInfo.revision : undefined,
+          data: snapshot(profile),
+        });
+        if (!form.isConnected) return;
+        remember(net);
+        linkInfo = { base: net.base, key: r.key, revision: r.revision };
+        $('#cloudKey').value = r.key;
+        $('#cloudKey').type = 'text';
+        status.textContent =
+          'Backup saved. Copy the private key above and keep it safe.' +
+          (r.persistent ? '' : ' This server uses temporary storage.');
+      }
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      disabled(false);
+    }
+    return;
+  }
   if (e.target.id === 'roomForm') {
     e.preventDefault();
-    const b = e.target.querySelector('button');
-    b.disabled = true;
+    const form = e.target,
+      action = e.submitter?.value;
+    form.querySelectorAll('button').forEach((b) => (b.disabled = true));
     try {
       const net = new RoomClient($('#server').value.trim());
+      if (action === 'board') {
+        const r = await net.post('/board', { track: TRACKS[selected].id });
+        if (!form.isConnected) return;
+        remember(net);
+        show(
+          'times',
+          'Public times',
+          '<p>' +
+            safe(TRACKS[selected].title) +
+            ' · Two laps · Server timing</p>' +
+            (r.rows
+              .slice(0, 30)
+              .map(
+                (v, i) =>
+                  '<div class="rec"><b>' +
+                  (i + 1) +
+                  ' · ' +
+                  safe(v.name) +
+                  '</b><span>' +
+                  clock(Number(v.time)) +
+                  '</span></div>',
+              )
+              .join('') || '<p>No public finishes yet.</p>') +
+            button('online', 'Back', 'left'),
+        );
+        return;
+      }
       const v = await net.join({
-        track: track().id,
+        public: action === 'match',
+        track: TRACKS[selected].id,
         name: profile.name,
         model: car().modelIndex,
         room: $('#roomCode').value.trim(),
       });
-      if (modal !== 'online') {
+      if (!form.isConnected) {
         net.leave();
         return;
       }
+      remember(net);
       room = net;
       lobby(v);
       lobbyTimer = setInterval(poll, 600);
     } catch (err) {
       if ($('#roomStatus')) $('#roomStatus').textContent = err.message;
     } finally {
-      b.disabled = false;
+      form.querySelectorAll('button').forEach((b) => (b.disabled = false));
     }
   }
 });
 document.addEventListener('change', async (e) => {
   const el = e.target,
     k = el.dataset.setting;
+  if (el.id === 'importFile' && el.files?.length) {
+    try {
+      backup = decode(await el.files[0].text());
+      show(
+        'restore',
+        'Import progress',
+        '<p>Replace the current driver and matching ghosts with ' +
+          safe(backup.profile.name) +
+          ' and ' +
+          number(backup.profile.credits) +
+          ' credits?</p><div class="actions">' +
+          button('confirmImport', 'Import', 'check', 'primary') +
+          button('close', 'Cancel') +
+          '</div>',
+      );
+    } catch (err) {
+      toast('Invalid driver file');
+    }
+    return;
+  }
   if (k) {
     let v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
     if (k === 'tilt' && v) {
@@ -836,7 +1516,7 @@ document.addEventListener('change', async (e) => {
     profile.settings[k] = v;
     persist();
     audio.setVolumes(profile.settings);
-    if (k === 'quality') draw();
+    if (['quality', 'reduce', 'sky', 'forecast', 'driving', 'battery'].includes(k)) draw();
     return;
   }
   if (el.id === 'boardMode' || el.id === 'boardTrack')
@@ -855,6 +1535,143 @@ document.addEventListener('click', async (e) => {
   }
   const c = CARS[vehicle];
   switch (a) {
+    case 'offline': {
+      b.disabled = true;
+      b.textContent = 'Preparing download…';
+      const channel = new MessageChannel();
+      let timeout;
+      const end = (text) => {
+        clearTimeout(timeout);
+        b.disabled = false;
+        b.textContent = text;
+        channel.port1.close();
+      };
+      const stall = () => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => end('Download interrupted · Retry'), 45000);
+      };
+      stall();
+      channel.port1.onmessage = ({ data }) => {
+        if (data.error) return end('Check storage and connection · Retry');
+        if (data.count === data.total) return end('All 25 cars saved offline');
+        b.textContent = 'Saving cars · ' + data.count + ' / ' + data.total;
+        stall();
+      };
+      navigator.serviceWorker.ready
+        .then((reg) => reg.active.postMessage('garage', [channel.port2]))
+        .catch(() => end('Download unavailable · Retry'));
+      break;
+    }
+    case 'filter':
+      document
+        .querySelectorAll('.filters button')
+        .forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      document.querySelectorAll('[data-action=track]').forEach((el) => {
+        const t = TRACKS[+el.dataset.value];
+        el.hidden =
+          v === 'india'
+            ? t.country !== 'India'
+            : v === 'night'
+              ? !t.night
+              : v === 'wild'
+                ? !['country', 'tropic', 'desert', 'shore', 'snow'].includes(t.theme)
+                : false;
+      });
+      break;
+    case 'raceSettings':
+      setupRace();
+      break;
+    case 'season':
+      seasonIndex = Number(v);
+      draw();
+      break;
+    case 'seasonRace':
+      selected = Number(v);
+      assignment = contract(seasonIndex, selected);
+      mode = assignment.mode;
+      await start();
+      break;
+    case 'calendar':
+      exit();
+      page = 'career';
+      draw(true);
+      break;
+    case 'cupNext':
+      selected = cup.order[++cup.i];
+      close();
+      await race.start(track(), mode, car(), null, mode === 'tour' ? { rivals: String(5 - cup.i) } : {});
+      break;
+    case 'photo':
+      photo();
+      break;
+    case 'photoExit':
+      leavePhoto();
+      break;
+    case 'photoSave':
+      visuals.renderRace(race.sim, 0, null, race.racePeers());
+      visuals.canvas.toBlob((blob) => {
+        if (blob) download('Velocity-X-' + track().id + '.png', blob);
+        else toast('Capture failed');
+      });
+      break;
+    case 'inspect':
+      if (visuals?.kind === 'garage') inspect();
+      else toast('Loading the garage');
+      break;
+    case 'inspectPart':
+      close();
+      visuals[v] = !visuals[v];
+      visuals.hold = 8;
+      if (v !== 'inside') {
+        visuals.inside = false;
+        visuals.elevation = 2.64;
+        visuals.angle = v === 'bonnet' ? 0.68 : 2.48;
+      } else visuals.angle = visuals.inside ? 0 : 0.8;
+      break;
+    case 'compare':
+      compare();
+      break;
+    case 'history':
+      history();
+      break;
+    case 'cloud':
+      cloud();
+      break;
+    case 'export':
+      download(
+        'Velocity-X-6-Save.json',
+        new Blob([JSON.stringify(snapshot(profile))], { type: 'application/json' }),
+      );
+      break;
+    case 'import':
+      $('#importFile').click();
+      break;
+    case 'confirmImport': {
+      if (!backup) break;
+      if (!save(backup.profile)) {
+        toast('Save storage unavailable');
+        break;
+      }
+      let ghostError = false;
+      try {
+        for (const [key, data] of Object.entries(backup.ghosts))
+          localStorage.setItem(ghostKey(key), data);
+      } catch {
+        ghostError = true;
+      }
+      linkInfo = backup.link || null;
+      Object.assign(profile, backup.profile);
+      if (race) {
+        race.profile = profile;
+        race.keys.settings = profile.settings;
+      }
+      backup = null;
+      close();
+      page = 'hub';
+      draw(true);
+      toast(ghostError ? 'Progress imported. Some ghosts could not be stored.' : 'Driver restored');
+      break;
+    }
     case 'close':
       close();
       break;
@@ -895,19 +1712,29 @@ document.addEventListener('click', async (e) => {
       );
       break;
     case 'mode':
+      if (v === 'career') {
+        page = 'career';
+        close();
+        draw(true);
+        break;
+      }
       mode = v;
+      if (mode === 'descent') selected = 2;
+      if (mode === 'rush') selected = 9;
       close();
       page = 'hub';
       draw(true);
       break;
     case 'prev':
     case 'next':
+      if (mode === 'roam' || mode === 'descent') mode = 'quick';
       selected = TRACKS.indexOf(
         tour[(tour.indexOf(track()) + tour.length + (a === 'prev' ? -1 : 1)) % tour.length],
       );
       draw();
       break;
     case 'track':
+      if (mode === 'roam' || mode === 'descent') mode = 'quick';
       selected = +v;
       page = 'hub';
       draw();
@@ -922,10 +1749,30 @@ document.addEventListener('click', async (e) => {
       vehicle = +v;
       draw();
       break;
+    case 'skip':
+      race.skipIntro();
+      break;
+    case 'zoom':
+      if (visuals?.kind === 'garage') {
+        visuals.zoom = visuals.zoom < 0.95 ? 1 : 0.72;
+        b.textContent = visuals.zoom < 0.95 ? 'Fit car' : 'Zoom';
+      }
+      break;
+    case 'lamps':
+      if (visuals?.kind === 'garage') {
+        visuals.lights = !visuals.lights;
+        b.textContent = visuals.lights ? 'Lights off' : 'Lights on';
+      }
+      break;
+    case 'ignition':
+      audio.setVolumes(profile.settings);
+      await audio.unlock();
+      audio.event('ignition');
+      break;
     case 'doors':
       if (visuals?.kind === 'garage') {
         visuals.doors = !visuals.doors;
-        b.innerHTML = icon('car') + (visuals.doors ? 'Close doors' : 'Open doors');
+        b.innerHTML = icon('car') + (visuals.doors ? 'Close' : 'Doors');
       }
       break;
     case 'equip':
@@ -934,6 +1781,16 @@ document.addEventListener('click', async (e) => {
       persist();
       draw();
       toast(c.name + ' equipped');
+      break;
+    case 'plate5':
+      setup(c).plate = $('#plate5')
+        .value.toUpperCase()
+        .replace(/[^A-Z0-9 -]/g, '')
+        .trim()
+        .slice(0, 9);
+      persist();
+      draw();
+      toast('Plate updated');
       break;
     case 'paint':
     case 'cosmetic':
@@ -981,6 +1838,9 @@ document.addEventListener('click', async (e) => {
       setup(car());
       await start();
       break;
+    case 'pit':
+      race.action('pit');
+      break;
     case 'rear':
       race.action('rear');
       break;
@@ -1023,11 +1883,25 @@ $('#overlay').addEventListener('click', (e) => {
   if (e.target.id === 'overlay' && !['pause', 'results'].includes(modal)) close();
 });
 document.addEventListener('keydown', (e) => {
+  if (visuals?.photo && e.key === 'Escape') {
+    leavePhoto();
+    return;
+  }
+  if (race?.introTime > 0 && e.code === 'Enter') {
+    e.preventDefault();
+    race.skipIntro();
+    return;
+  }
   if (e.key === 'Escape' && modal && !['pause', 'results'].includes(modal)) {
     e.preventDefault();
     close();
   }
 });
 draw();
-if ('serviceWorker' in navigator && isSecureContext)
+if (
+  !window.VX_PACK &&
+  !window.Capacitor?.isNativePlatform?.() &&
+  'serviceWorker' in navigator &&
+  isSecureContext
+)
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});

@@ -1,5 +1,7 @@
+import { landmarks } from './landmarks.js';
 // Everything static is batched with the other track geometry.
 export function worldTour(tr, parts) {
+  landmarks(tr, parts);
   const {
     byRoad,
     wp,
@@ -34,7 +36,7 @@ export function worldTour(tr, parts) {
           top = y + 1.22 + 0.12 * Math.sin(i * 71 + row);
         const shirt = jerseys[(i * 7 + row) % 5];
         byRoad(cyl, shirt, s, lane, top - 0.35, 0.37, 0.68, 0.37);
-        byRoad(rockShape, skin, s, lane, top + 0.12, 0.29, 0.33, 0.29);
+        byRoad(parts.headShape, skin, s, lane, top + 0.12, 0.29, 0.33, 0.29);
         if (!low)
           for (const sign of [-1, 1]) {
             beam(
@@ -50,10 +52,10 @@ export function worldTour(tr, parts) {
     byRoad(box, trim, 30, side * (h + 1.79), 0.91, 0.075, 0.21, 19);
   }
   if (id === 'neon') {
-    for (const start of [51, L * 0.59]) {
+    for (const start of [17, L * 0.59]) {
       for (let n = 0; n < 9; n++) {
-        const s = start + n * 8.5,
-          light = n % 3 ? glow : red;
+        const s = start + n * 10.8,
+          light = n % 3 ? glow : trim;
         for (const side of [-1, 1]) {
           const toe = wp(s, side * (h + 1), 0),
             elbow = wp(s, side * h, 5),
@@ -85,7 +87,7 @@ export function worldTour(tr, parts) {
     }
   }
   if (id === 'desert') {
-    const strata = ['#a34e37', '#cc6841', '#df8e55'].map((c) => std(c, { flatShading: true }));
+    const strata = ['#803524', '#a74b31', '#d98045'].map(parts.stoneMaterial);
     for (let i = 0; i < 55; i++) {
       const s = (0.022 + i * 0.012) * L;
       for (const side of [-1, 1]) {

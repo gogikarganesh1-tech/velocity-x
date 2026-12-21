@@ -1,0 +1,1080 @@
+:root {
+  --orange: #fa283e;
+  --cyan: #e8edf3;
+  --bg: #0b0c10;
+  --panel: #15161b;
+  --line: #303137;
+  --muted: #a7a9b3;
+}
+body {
+  background: linear-gradient(172deg, #1c1e24 0%, #0c0d11 42%, #0b0c10);
+  background-attachment: fixed;
+}
+#top {
+  background: #0a0b0eef;
+  border-color: #ffffff1a;
+}
+#top .brand .version {
+  background: #2b2c31;
+  color: white;
+  font-size: 14px;
+}
+#top .brand i {
+  color: var(--orange);
+}
+.brand .mark {
+  filter: grayscale(1) brightness(2.6);
+}
+#dialog,
+.panel,
+.modecard,
+.round,
+.fleet button,
+.track,
+.daily-card {
+  background: linear-gradient(120deg, #1c1e24, #121318);
+  border-color: #ffffff1c;
+  border-radius: 8px;
+}
+.btn,
+.option,
+.icon,
+.drivebtn,
+select,
+input {
+  border-radius: 6px;
+}
+.btn.primary,
+.sel {
+  background: linear-gradient(115deg, #fa303c, #da1227);
+  border-color: #ff4453;
+  color: white;
+}
+.btn.secondary,
+.drivebtn,
+.icon,
+.option,
+.hudtools button {
+  background: #222329a8;
+  border-color: #ffffff30;
+}
+#menu .home5 {
+  padding-top: 0;
+}
+.apexHero {
+  margin: 0 calc(-1 * var(--pad));
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 435px;
+  height: clamp(456px, 39vw, 645px);
+  border-bottom: 1px solid #ffffff22;
+  background: radial-gradient(ellipse at 70% 50%, #3b424a, #12141b 50%, #0b0c0f);
+}
+.apexHero #modelPreview {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 74%;
+  height: 100%;
+  margin: 0;
+  background-size: 83% auto;
+  background-repeat: no-repeat;
+  background-position: center;
+  display: block;
+  z-index: -2;
+  pointer-events: auto;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.apexHero #modelPreview canvas {
+  touch-action: pan-y !important;
+}
+.apexHero:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #0b0c0f 0%, #0b0c0f 18%, #0b0c0ff7 26%, #0b0c0f90 34%, transparent 47%),
+    linear-gradient(0deg, #090a0ff5, transparent 24%, transparent 80%, #06070980);
+}
+.apexL {
+  position: absolute;
+  top: 9%;
+  left: var(--pad);
+  width: 40%;
+  height: 85%;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none;
+}
+.apexL button,
+.apexL .apexGo {
+  pointer-events: auto;
+}
+.eyebrow,
+.apexMeta,
+.apexMeta span,
+.apexMode,
+.apexGo,
+.apexCorner,
+.apexDock,
+.apexDock button,
+.apexStats {
+  display: flex;
+  align-items: center;
+}
+.eyebrow {
+  font: 800 11px Inter;
+  letter-spacing: 0.21em;
+  color: #d5d6dc;
+  gap: 13px;
+  position: absolute;
+  top: 0;
+}
+.eyebrow i {
+  background: repeating-linear-gradient(90deg, #f8263d 0 6px, transparent 6px 9px);
+  width: 25px;
+  height: 11px;
+  transform: skew(-27deg);
+}
+.apexHero em {
+  font-style: normal;
+  color: #989ba6;
+}
+.apexMode {
+  padding: 8px 0;
+  color: #f8f8fa;
+  gap: 9px;
+  font-weight: 660;
+  letter-spacing: 0.03em;
+  font-size: 15px;
+}
+.apexMode svg:first-child {
+  color: #ff4150;
+}
+.apexL h1 {
+  margin: 5px 0 17px;
+  max-width: 9.8ch;
+  font: italic 800 clamp(70px, 7.15vw, 120px)/0.89 var(--display);
+  letter-spacing: -0.023em;
+  text-transform: uppercase;
+  text-shadow: 0 5px 29px #0004;
+}
+.apexL .smaller {
+  font-size: clamp(50px, 5.03vw, 88px);
+  max-width: 11.2ch;
+}
+.apexMeta {
+  gap: 15px;
+  color: #d1d3d9;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.apexMeta span {
+  gap: 6px;
+  white-space: nowrap;
+}
+.apexMeta svg {
+  color: #aaaeb6;
+}
+.apexGo {
+  gap: 10px;
+  margin-top: clamp(20px, 2.35vw, 42px);
+}
+.apexGo .btn {
+  min-height: 46px;
+  font-weight: 670;
+  font-size: 14px;
+  padding: 9px 16px;
+}
+.apexGo .primary {
+  font: italic 800 21px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  min-width: 157px;
+  box-shadow: 0 6px 40px #f0001938;
+}
+.apexCorner {
+  position: absolute;
+  top: 7%;
+  right: var(--pad);
+  gap: 15px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.apexDock {
+  gap: 27px;
+  position: absolute;
+  bottom: 5.6%;
+  right: var(--pad);
+}
+.apexDock button {
+  padding: 0;
+  gap: 12px;
+  text-align: left;
+}
+.apexDock button > i {
+  font: italic 800 23px var(--display);
+  padding: 0 10px;
+  background: #f9f9f9;
+  color: #151820;
+  transform: skew(-8deg);
+}
+.apexDock small {
+  font: 630 10px Inter;
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+  color: #bdc2cd;
+}
+.apexDock strong {
+  display: block;
+  font: italic 800 27px/1 var(--display);
+  text-transform: uppercase;
+}
+.apexDock b {
+  font-size: 13px;
+  color: #d3d3dc;
+}
+.apexStats {
+  gap: 26px;
+  padding-left: 24px;
+  border-left: 1px solid #fff3;
+}
+.regionsTitle {
+  margin: 24px 0 14px;
+}
+.regionsTitle .sechead {
+  margin: 0;
+}
+.filters button[aria-pressed='true'],
+.seasonTabs .primary {
+  background: #f8f8f9;
+  color: #101217;
+  border-color: #fff;
+}
+.track .thumb {
+  aspect-ratio: 2.05;
+}
+.track .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.track .cardname {
+  font-size: clamp(20px, 1.9vw, 32px);
+}
+.track .loc {
+  color: #b2b6bf;
+}
+.cardmeta {
+  color: #b6bac3;
+}
+.sel.fresh {
+  display: none;
+}
+.track.selected {
+  box-shadow: 0 0 0 1px #ff283b;
+}
+.garagebox,
+#garage {
+  background: #101116;
+}
+.garagecap .glabel {
+  color: #eee;
+}
+.garagefoot .btn,
+.option.chosen {
+  background: #18191de8;
+  color: white;
+}
+#plate5 {
+  background: #101115;
+  border: 1px solid #fff4;
+  padding: 8px 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  width: 165px;
+}
+.hudchip,
+.mapbox,
+.gauge {
+  background: linear-gradient(106deg, #07090ded, #101318a6);
+  border-color: #ffffff26;
+  backdrop-filter: blur(5px);
+}
+.hudchip:first-child {
+  border-left: 3px solid #ff3144;
+}
+.gauge #gear {
+  color: #fff;
+  background: #e52036;
+  border-color: #fd4556;
+}
+#revs i {
+  background: linear-gradient(90deg, #fff 0% 67%, #ffb431 82%, #fa1633);
+}
+#nitro {
+  background: linear-gradient(90deg, #2a8cff, #7bf4ff);
+}
+#integrity {
+  font: 600 10px Inter;
+  color: #eaeaf0;
+  letter-spacing: 0.05em;
+  margin-top: 4px;
+}
+@media (min-width: 980px) {
+  .hudchip {
+    padding: 9px 17px;
+  }
+  .hudchip b {
+    font-size: 30px;
+  }
+  .gauge {
+    min-width: 206px;
+    padding: 13px 18px;
+  }
+  .gauge .speed {
+    font-size: 62px;
+  }
+  .mapbox canvas {
+    width: 154px;
+    height: 104px;
+  }
+}
+@media (max-width: 1000px) {
+  .apexStats {
+    display: none;
+  }
+  .apexL {
+    width: 49%;
+  }
+  .apexHero {
+    height: 394px;
+    min-height: 365px;
+  }
+  .apexMeta {
+    gap: 8px;
+    font-size: 11px;
+  }
+  .apexGo .btn {
+    padding: 10px 12px;
+    min-height: 40px;
+  }
+  .apexGo .primary {
+    min-width: 120px;
+  }
+  .apexL h1 {
+    font-size: 61px;
+  }
+  .apexL .smaller {
+    font-size: 44px;
+  }
+  .apexDock strong {
+    font-size: 23px;
+  }
+  .eyebrow {
+    font-size: 10px;
+  }
+}
+@media (max-width: 690px) and (orientation: portrait), (max-width: 590px) {
+  .apexHero {
+    height: clamp(474px, 61svh, 590px);
+    min-height: 474px;
+  }
+  .apexHero #modelPreview {
+    width: 100%;
+    height: 53%;
+    top: 4%;
+    background-size: 94% auto;
+  }
+  .apexHero:after {
+    background: linear-gradient(
+      180deg,
+      #090b1090,
+      transparent 15%,
+      transparent 42%,
+      #101115 57%,
+      #0b0c10 100%
+    );
+  }
+  .apexL {
+    top: 0;
+    height: 100%;
+    padding-bottom: 20px;
+    width: calc(100% - (var(--pad) * 2));
+    justify-content: flex-end;
+  }
+  .eyebrow {
+    top: 19px;
+    font-size: 9px;
+  }
+  .apexCorner {
+    top: 9px;
+    gap: 9px;
+    font-size: 11px;
+  }
+  .apexCorner .icon {
+    width: 32px;
+    height: 32px;
+  }
+  .apexDock {
+    bottom: 44%;
+    right: auto;
+    left: var(--pad);
+  }
+  .apexDock button {
+    gap: 8px;
+  }
+  .apexDock button > i {
+    font-size: 17px;
+    padding: 0 7px;
+  }
+  .apexDock strong {
+    font-size: 19px;
+  }
+  .apexDock small {
+    display: none;
+  }
+  .apexMode {
+    font-size: 13px;
+    padding: 5px 0;
+  }
+  .apexL h1,
+  .apexL .smaller {
+    max-width: 100%;
+    font-size: clamp(34px, 10vw, 53px);
+    margin: 5px 0 10px;
+    line-height: 0.98;
+  }
+  .apexL h1 br {
+    display: none;
+  }
+  .apexL h1 br:after {
+    content: ' ';
+  }
+  .apexMeta {
+    font-size: 12px;
+    gap: 12px;
+  }
+  .apexGo {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    width: 100%;
+    margin-top: 18px;
+    gap: 9px;
+  }
+  .apexGo .btn {
+    min-height: 43px;
+  }
+  .regionsTitle {
+    margin-top: 18px;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .regionsTitle .sectionname {
+    font-size: 24px;
+  }
+  .track .cardbody {
+    padding: 9px;
+  }
+  .track .cardname {
+    font-size: 19px;
+  }
+  .track .cardmeta {
+    font-size: 10px;
+    flex-wrap: wrap;
+  }
+}
+@media (orientation: landscape) and (max-height: 530px) and (min-width: 591px) {
+  .apexHero {
+    min-height: 265px;
+    height: calc(100svh - 58px);
+  }
+  .eyebrow {
+    display: none;
+  }
+  .apexL h1 {
+    font-size: clamp(44px, 7vw, 64px);
+    margin: 4px 0 11px;
+  }
+  .apexL .smaller {
+    font-size: 38px;
+  }
+  .apexMeta {
+    font-size: 10px;
+  }
+  .apexGo {
+    margin-top: 14px;
+  }
+  .apexGo .btn {
+    min-height: 35px;
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+  .apexGo .primary {
+    font-size: 17px;
+    min-width: 108px;
+  }
+  .apexCorner {
+    top: 4%;
+    gap: 10px;
+  }
+  .apexCorner .icon {
+    height: 33px;
+    width: 33px;
+  }
+  .apexDock {
+    bottom: 4%;
+  }
+  .apexDock small {
+    display: none;
+  }
+  .apexDock strong {
+    font-size: 21px;
+  }
+  .apexDock button > i {
+    font-size: 16px;
+  }
+  .apexMode {
+    font-size: 12px;
+  }
+}
+@media (max-height: 480px) {
+  #integrity {
+    font-size: 8px;
+    margin: 0;
+  }
+  .gauge {
+    padding-top: 5px;
+    padding-bottom: 4px;
+  }
+}
+
+#dialog .result {
+  animation: rise5 0.4s ease-out;
+}
+.podium4 > div {
+  animation: rise5 0.47s ease-out both;
+}
+.podium4 > div:first-child {
+  animation-delay: 0.14s;
+}
+#count:not(:empty) {
+  text-shadow: 0 4px 26px #0008;
+}
+.calm .podium4 > div,
+.calm #dialog .result {
+  animation: none;
+}
+@keyframes rise5 {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 715px) {
+  #photo4 {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  #photo4 label {
+    min-width: 68px;
+  }
+  #photo4 > div {
+    margin-left: auto;
+  }
+}
+.apexHero #modelPreview {
+  mask-image: none;
+}
+@media (max-width: 390px) {
+  .apexMeta {
+    gap: 7px;
+    font-size: 11px;
+  }
+  .apexGo .secondary {
+    padding: 6px;
+    font-size: 12px;
+  }
+}
+
+/* Beyond Limits · translucent instrument surfaces over the live showroom. */
+:root {
+  --orange: #ff384e;
+  --line: #e3efff24;
+  --muted: #b5bbc9;
+  --glass: linear-gradient(146deg, #40465687, #11141dde 72%);
+}
+body {
+  background: radial-gradient(ellipse at 75% 12%, #202734, #0a0c12 60%) fixed;
+}
+#top,
+#dialog,
+.apexDock,
+.apexMode,
+.apexCorner,
+.hudtools .icon,
+.drivebtn,
+.hudchip,
+.gauge,
+.btn.secondary {
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+}
+#top {
+  background: linear-gradient(120deg, #161822ec, #0b0d13d9);
+  box-shadow: 0 1px 0 #fff1;
+}
+#top .brand .version {
+  color: #f4f6ff;
+  border: 1px solid #ffffff30;
+  border-radius: 5px;
+  background: #ffffff10;
+}
+#dialog,
+.apexDock,
+.apexMode,
+.apexCorner,
+.btn.secondary,
+.drivebtn,
+.hudtools .icon {
+  background: var(--glass);
+  border: 1px solid #dbe9ff38;
+  box-shadow:
+    inset 0 1px #ffffff14,
+    0 8px 32px #0003;
+}
+#dialog {
+  border-radius: 24px;
+  background: linear-gradient(155deg, #292e3bfa, #10131bf5 79%);
+  max-width: calc(100vw - 22px);
+}
+#dialog form input {
+  min-width: 0;
+  max-width: 100%;
+}
+#cloudForm,
+#roomForm {
+  display: grid;
+  gap: 10px;
+}
+#cloudForm input,
+#roomForm input {
+  width: 100%;
+  background: #080c1585;
+  border: 1px solid #caddff40;
+  padding: 12px;
+  border-radius: 11px;
+  color: #fff;
+}
+#dialog .actions {
+  flex-wrap: wrap;
+}
+#roomForm label,
+#cloudForm label {
+  font-size: 0.83rem;
+  color: #ccd6e7;
+  font-weight: 650;
+}
+#dialog p {
+  line-height: 1.5;
+}
+#dialog .rec {
+  overflow-wrap: anywhere;
+}
+#overlay {
+  background: #03061083;
+  backdrop-filter: blur(7px);
+}
+.apexDock,
+.apexCorner,
+.apexMode {
+  border-radius: 40px;
+}
+.apexDock {
+  padding: 11px 20px;
+  bottom: 5%;
+  gap: 20px;
+}
+.apexCorner {
+  padding: 4px;
+  gap: 9px;
+}
+.apexCorner .icon {
+  border-radius: 50%;
+  background: #ffffff0f;
+  border-color: #ffffff12;
+}
+.apexMode {
+  padding: 8px 12px;
+  line-height: 1.15;
+  font-size: 13px;
+}
+.apexGo .btn,
+.btn,
+.drivebtn,
+.icon,
+.option,
+.track,
+.modecard,
+.panel,
+.fleet button,
+select {
+  border-radius: 14px;
+}
+.apexGo .btn.primary,
+.btn.primary {
+  background: linear-gradient(130deg, #ff5163, #ea152c 76%);
+  border-color: #ff6573;
+  box-shadow:
+    inset 0 1px 0 #ffffff50,
+    0 7px 28px #fa12332a;
+}
+.apexL h1 {
+  letter-spacing: -0.032em;
+}
+.apexHero:after {
+  background:
+    linear-gradient(90deg, #090b11 0%, #0b0d14 26%, transparent 48%),
+    linear-gradient(0deg, #070a11d1, transparent 23%, transparent 80%, #06070980);
+}
+.launch6 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 18px 0 0;
+  gap: 12px;
+}
+.launch6 button {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 18px;
+  text-align: left;
+  border-radius: 16px;
+  background: linear-gradient(112deg, #ffffff0f, #ffffff03);
+  border: 1px solid #ffffff19;
+  box-shadow: inset 0 1px #ffffff07;
+}
+.launch6 button > svg:first-child {
+  color: #ff6475;
+}
+.launch6 button:nth-child(2) > svg:first-child {
+  color: #ffc469;
+}
+.launch6 button:nth-child(3) > svg:first-child {
+  color: #79dbc8;
+}
+.launch6 button:nth-child(4) > svg:first-child {
+  color: #96baff;
+}
+.launch6 button > svg:last-child {
+  margin-left: auto;
+  color: #8e99ad;
+}
+.launch6 span {
+  display: grid;
+  gap: 3px;
+}
+.launch6 strong {
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+.launch6 small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.hudchip,
+.gauge,
+.mapbox {
+  border-radius: 16px;
+}
+#rank {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+#drive[data-mode='police'] #rank {
+  color: #ffce6c;
+  font-family: sans-serif;
+  font-size: clamp(12px, 1.6vw, 20px);
+  letter-spacing: -1px;
+}
+.hudtools button.pit {
+  font:
+    800 13px Inter,
+    sans-serif;
+  width: 58px;
+  letter-spacing: 0.02em;
+}
+.hudtools .pit[aria-pressed='true'] {
+  background: #8de8bb;
+  color: #071d17;
+}
+#drive[data-mode='endurance'] #integrity {
+  color: #adefd6;
+}
+#drive[data-mode='police'] #integrity {
+  color: #ffdc98;
+}
+#sequence strong {
+  letter-spacing: -0.02em;
+}
+#sequence small {
+  letter-spacing: 0.14em;
+}
+#sequence .introTag {
+  font:
+    700 11px Inter,
+    sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  display: block;
+  color: #ffdfe2;
+  border-left: 3px solid #ff3149;
+  padding-left: 9px;
+  margin: 0 0 6px;
+}
+@media (hover: hover) {
+  .launch6 button:hover,
+  .btn.secondary:hover,
+  .apexMode:hover,
+  .option:hover {
+    border-color: #e4ecff72;
+    background-color: #646f8340;
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.calm) #dialog,
+  body:not(.calm) .apexL,
+  body:not(.calm) .launch6 {
+    animation: arrive6 0.34s cubic-bezier(0.17, 0.81, 0.29, 1);
+  }
+  body:not(.calm) .launch6 button,
+  body:not(.calm) .btn {
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      transform 0.2s;
+  }
+  @keyframes arrive6 {
+    from {
+      opacity: 0.4;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+@media (max-width: 980px) {
+  .launch6 button {
+    padding: 12px;
+    gap: 9px;
+  }
+  .launch6 button > svg:last-child {
+    display: none;
+  }
+  .apexDock {
+    padding: 9px 14px;
+  }
+  .apexMode {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .launch6 {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding-top: 13px;
+  }
+  .launch6 button {
+    padding: 11px 12px;
+    gap: 10px;
+    border-radius: 13px;
+  }
+  .launch6 small {
+    font-size: 11px;
+  }
+  .launch6 strong {
+    font-size: 13px;
+  }
+  .headtools .profile {
+    display: flex;
+  }
+  #top .profile small {
+    display: none;
+  }
+  #top .profile .avatar,
+  #top .headtools .icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+  }
+  #top .navitem {
+    padding: 0 5px;
+  }
+  .hudchip,
+  .gauge,
+  .mapbox {
+    border-radius: 10px;
+  }
+  .hudtools button.pit {
+    width: 48px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 690px) and (orientation: portrait), (max-width: 590px) {
+  .apexHero:after {
+    background: linear-gradient(
+      180deg,
+      #090b11c4,
+      transparent 16%,
+      transparent 41%,
+      #101218 59%,
+      #0b0c11
+    );
+  }
+  .apexHero #modelPreview {
+    top: 0;
+    height: 57%;
+  }
+  .apexCorner {
+    top: 8px;
+    padding: 2px;
+    font-size: 10px;
+  }
+  .apexDock {
+    bottom: 43%;
+    padding: 7px 12px;
+  }
+  .apexMode {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .apexL h1 {
+    margin-top: 9px;
+  }
+  .eyebrow {
+    top: 23px;
+  }
+  .hudtools {
+    gap: 4px;
+  }
+  #drive[data-mode='endurance'] .hudrow,
+  #drive[data-mode='police'] .hudrow {
+    gap: 3px;
+  }
+  #drive[data-mode='endurance'] .hudchip,
+  #drive[data-mode='police'] .hudchip {
+    padding: 5px 6px;
+  }
+}
+@media (max-width: 380px) {
+  #top {
+    gap: 4px;
+  }
+  #top .navitem {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  #top .headtools {
+    gap: 4px;
+  }
+  .launch6 button {
+    padding: 10px 6px;
+    gap: 6px;
+  }
+  .launch6 small {
+    font-size: 10px;
+  }
+  .launch6 strong {
+    font-size: 12px;
+  }
+}
+@media (max-width: 510px) and (orientation: portrait) {
+  #drive .hudtools {
+    top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  }
+}
+.footer > div {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+@media (max-width: 520px) {
+  #top .brand > span,
+  #top .brand .version {
+    display: none;
+  }
+  .apexGo .btn,
+  .apexGo .btn.primary {
+    white-space: nowrap;
+    padding-inline: 8px;
+  }
+  .apexL .smaller {
+    font-size: clamp(26px, 7.7vw, 39px);
+  }
+  .apexL {
+    padding-bottom: 18px;
+  }
+  .apexDock {
+    bottom: auto;
+    top: 47%;
+  }
+  .apexMeta {
+    gap: 9px;
+    font-size: 11px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 380px) {
+  #top {
+    padding-inline: 8px;
+    gap: 1px;
+  }
+  #top .brand {
+    gap: 0;
+  }
+  #top .brand .mark {
+    width: 24px;
+  }
+  #top .navitem {
+    padding: 0 3px;
+  }
+  .apexDock {
+    top: 45%;
+  }
+  .apexHero {
+    min-height: 500px;
+  }
+  .apexHero #modelPreview {
+    top: 2%;
+    height: 52%;
+  }
+  .apexGo .btn.primary {
+    font-size: 17px;
+  }
+  .apexGo .btn {
+    font-size: 12px;
+  }
+  .apexGo .btn svg {
+    width: 14px;
+  }
+  .eyebrow {
+    letter-spacing: 0.12em;
+    font-size: 8px;
+  }
+  .apexCorner {
+    gap: 4px;
+  }
+}

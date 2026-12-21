@@ -1,78 +1,61 @@
-# Velocity X 2.0
+# Velocity X 6.0 · Beyond Limits
 
-**[Play Velocity X in your browser](https://gogikarganesh1-tech.github.io/velocity-x/)**
+[Play in your browser](https://gogikarganesh1-tech.github.io/velocity-x/) · [Release downloads](https://github.com/gogikarganesh1-tech/velocity-x/releases/tag/v6.0.0) · [Changes in 6.0](RELEASE-6.md)
 
-Choose **Start race** for three laps of Neon Night City. For a shorter run, select **Change mode → Quick race**. The game runs in the browser, saves progress on this device, and caches the game after the first successful online load. Existing player profiles and time-trial ghosts carry forward.
+Choose a car in **Garage**, select a circuit, then press **Start race**. The first race starts in Neon Night City. For a lap closer to home, open **World circuits → India → Warangal Heritage Circuit**, choose **Quick race**, and set a sunset sky.
 
-![Velocity X 2.0 race hub with promotional artwork](screenshots/hub.webp)
+The browser game includes **25 cars, 20 circuits, 21 solo modes**, a five-season career, local records, time-trial ghosts, replays and a free-driving district. Online races and cross-device backups need an optional server.
 
-## World tour
+## Try the new events
 
-Race 13 circuits, including the new Neon Night City, Mountain Highway, Desert Expressway, Coastal Paradise and Snow Valley. Try all eight solo modes from **Modes**. Private multiplayer rooms require the separate room server.
-
-All 15 original cars remain available. Finish in the top three on different career circuits to unlock three tuned Class X editions. Each has its own paint, aero package, performance and upgrade history on an existing chassis. You can preview them in the garage before unlocking.
-
-| Career rounds cleared | Reward |
+| Event | How to play |
 | --- | --- |
-| 1 | Veloce Circuit |
-| 3 | Spectra Ice |
-| 5 | Zenith Eclipse |
-
-**Driving tips**
-
-- Brake earlier in rain and snow. Steering assist gradually recentres your car when you stop steering. Switch it off in Settings for manual lane control.
-- Watch the six-speed gearbox, rev bar and speed together. Listen for the shift and tap nitro again during its timing window.
-- Check your best lap on the results screen. Replay shows the local field and traffic from a moving camera, with a rolling recording of about 2½ minutes.
-- Use **Auto** for adaptive resolution. **Ultra** adds bloom, radial speed blur and wet-road screen-space reflections on WebGL 2 devices with floating-point render targets. The lighting cycle lasts 150 seconds and can be turned off in Settings.
-
-![In-game 3D starting grid on Neon Night City at Ultra quality](screenshots/neon.webp)
-
-## Play on Android and iPhone
-
-Open the browser game with the link above. On Android, use **Chrome → ⋮ → Add to home screen → Install**. On iPhone or iPad, use **Safari → Share → Add to Home Screen**, then enable **Open as Web App** if offered. Rotate your phone to landscape for racing. The touchscreen buttons support steering and nitro together.
-
-The repository also includes Capacitor projects you can generate from the same game files. Run `npm ci` with Node.js 22 or later, then `npm run mobile:android -- --open` for Android Studio or `npm run mobile:ios -- --open` on a Mac with Xcode. See the [mobile build instructions](PACKAGING.md#export-an-android-or-ios-app-with-capacitor).
-
-## Run on Windows
-
-Extract the ZIP and open PowerShell in the project folder.
-
-```powershell
-py -m http.server 8000 --directory dist
-```
-
-Open http://localhost:8000 in Chrome or Edge. On macOS or Linux, use `npm start` or `python3 -m http.server 8000 -d dist`. The browser build ships with its dependencies and requires no install or account.
+| Hot pursuit | Evade police for 75 seconds. Close passes raise your wanted level faster. Break contact and use nitro to reduce heat. At 100% heat you are caught. |
+| Endurance | Five laps. Press **P** or tap **PIT** during lap 3. **BOX ✓** means you will stop at the next lap line. Press again to cancel. Service takes 2.6–4.3 seconds and repairs damage, replaces tyres and refills fuel and nitro. The race clock keeps running. An empty tank limits speed. |
+| Apex Bay | Collect 12 cyan gates in any order across the expanded street grid. Try the overhead camera to plan a route. Traffic density follows Race setup. |
+| Daily mission | Check the mission below the circuit list. Finish the objective to earn 750 credits once that day. Daily and weekly finish bonuses are separate. |
 
 ## Controls
 
-| Input | Controls |
+| Action | Keyboard |
 | --- | --- |
-| Keyboard | W/S or ↑/↓ for throttle and brake/reverse. A/D or ←/→ to steer. Space drifts, Shift boosts, V toggles rear view, C changes camera, R resets and Esc pauses. |
-| Touch | Rotate to landscape. Steer with the left thumb and use brake, drift and nitro with the right. Auto-accelerate is enabled initially. Tap the mirror button to look back. |
-| Gamepad | Left stick steers, triggers accelerate and brake, A boosts, X drifts, RB toggles rear view, Y changes camera, View resets and Menu pauses. |
+| Drive, brake or reverse | W / S or ↑ / ↓ |
+| Steer | A / D or ← / → |
+| Drift around a bend | Space while steering |
+| Nitro | Shift, then tap again in the boost window |
+| Manual gears | Q / E |
+| Look back, change camera | V / C |
+| Request or cancel service | P in Endurance |
+| Reset, pause | R / Esc |
 
-![Touch layout in the software renderer at a simulated phone size](screenshots/mobile.webp)
+On a phone, rotate to landscape. Touch acceleration is automatic by default. Use Settings to switch to a gas button, enable tilt where supported or change graphics. **Auto** aims for 60 FPS by adjusting resolution. **Eco** uses a simpler 2D renderer and an overhead district map. Choose a 3D quality level for the detailed bodywork, full wraps, cockpit and cinematic intro. Actual speed varies by device.
 
-### Time Trial ghost
+## Offline and saved games
 
-Choose **Time Trial** and complete two laps. Your fastest run on that circuit is saved on this device. Start another Time Trial on the same circuit to race the translucent purple ghost. The ghost cannot collide with your car.
+- After the first online load, the service worker stores the core game and default car on supported browsers. Other 3D models are cached as used. Before going offline, choose **Settings → Download all cars** and wait for confirmation. Clearing site data can erase cached files and saves.
+- For an offline desktop copy, download **Velocity-X-6-Play.html** from the release and open it in a modern browser. Browser storage for a local file may differ from the hosted game.
+- On first use the game reads a compatible local v5 or legacy v1 profile on the same origin. Version 6 uses separate save and ghost keys. Use **Driver profile → Export save** and **Import save** to move progress between browsers or to back it up without a server.
 
-Tap nitro a second time during the HUD timing window to engage perfect nitro. Start the sequence on a full bar to trigger shockwave. Drifting and slipstreaming restore boost. Angled ramps award barrel rolls, and drifting off a straight ramp initiates a 360.
+## Run from source
 
-## Build and verify
+Use Node.js 22 or newer and Python 3. Browser assets and their licenses are included. Run these commands from the project root.
 
-- `npm test` exercises lap completion, finish rewards, drift, nitro, stunts, keyboard and multi-pointer input, and the separate multiplayer room service.
-- `npm run pages` refreshes the offline cache list and copies `dist/` into the published `docs/` folder. Run it before testing and committing both directories.
-- `npm run multiplayer` starts the optional Node room server on port 8787. Connect two browser profiles to the same address and room code.
+```sh
+npm run pages
+npm test
+npm start
+```
 
-[PACKAGING.md](PACKAGING.md) covers GitHub Pages, PWA installs, Android and iOS builds with Capacitor, a Windows Electron export, and room-server deployment. The ZIP contains a browser build and packaging instructions. Physical-device testing and native builds require the respective devices and toolchains.
+Open [localhost on port 8000](http://localhost:8000/). Use **Play-on-phone.cmd** on Windows for a local Wi-Fi preview. The HTTPS Pages site supports features that a LAN HTTP address may lack.
 
-## Source
+Edit the files in **dist**. Run **npm run pages** after editing to regenerate the service worker and mirror the build to **docs**. The 3D vehicle files use gzip-compressed glTF binary data with a .vxz extension. Regenerate meshes with **python tools/build-cars.py**. To produce the single-file browser edition, put esbuild on PATH and run **python tools/standalone.py**.
 
-- `dist/js/` holds the hub, race controller, course data, physics, UI, controls, audio and rendering.
-- `dist/assets/` holds original promotional art, car GLBs, and fallback images. `tools/build-cars.py` regenerates car geometry.
-- `dist/vendor/` holds local copies and licenses for Three.js, Cannon-es, Inter and Barlow Condensed.
-- `server/rooms.mjs` runs private real-player rooms independently of static hosting. It synchronizes client-submitted race poses and finish order. Rooms are in-memory and intended for casual play.
-- The recommended renderer uses WebGL 2. The software fallback uses the same course geometry and race simulation and lowers visual detail. Single-player progress and best times are stored on the device.
+## Optional online service
 
-This build uses procedural scene geometry, adaptive resolution, pooled effects, distance-based car detail, compressed WebP images and generated audio. The WebGL game uses original parametric models and stylised scenery. The promotional artwork in the menu is separate from gameplay. Lower settings use speed streaks. Frame rate depends on the browser, graphics settings and hardware.
+Start the included Node service with **npm run multiplayer**. For local testing, use http://localhost:8787 in Online. Two browsers can choose the same circuit and **Find race** to start a public match. The server ranks two-lap public results by elapsed server time. Private rooms use a six-character code and a manual start. The ranking is for casual play and relies on client-reported positions with basic plausibility checks.
+
+For internet use, host one instance behind HTTPS with persistent storage. Use **PORT** for the listening port, **VX_DATA** for a private writable directory outside the served web files, and **ALLOWED_ORIGINS** for a comma-separated list of browser origins. For the Pages site use https://gogikarganesh1-tech.github.io as the allowed origin. Keep the storage directory private and configure request and storage limits on the host. No public server is bundled with GitHub Pages.
+
+In **Driver profile → Cloud save**, enter a trusted server URL, leave the key blank and select **Back up**. Copy the new private key. On a second device use the same server and key, then **Load backup** and confirm the driver. Backups are manual. A stale device must load the newer revision before uploading changes. Anyone with the key can read or replace the backup. The server stores driver data and ghosts in JSON. Avoid using personal information in a driver name.
+
+See [Packaging](PACKAGING.md) for native build and test instructions.

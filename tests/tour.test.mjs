@@ -8,7 +8,7 @@ import { Simulation } from '../dist/js/simulation.js';
 import { replayState } from '../dist/js/race.js';
 import { readFileSync, existsSync } from 'node:fs';
 
-test('existing drivers keep 15 cars, podiums unlock each edition exactly once', () => {
+test('existing drivers keep 22 cars, podiums unlock each edition exactly once', () => {
   const profile = structuredClone(defaults);
   const run = (idx, place) =>
     reward(profile, {
@@ -20,7 +20,7 @@ test('existing drivers keep 15 cars, podiums unlock each edition exactly once', 
       drift: 0,
       stunts: 0,
     });
-  assert.equal(CARS.filter((c) => unlocked(profile, c)).length, 15);
+  assert.equal(CARS.filter((c) => unlocked(profile, c)).length, 22);
   assert.deepEqual(run(8, 4).cars, []);
   assert.deepEqual(run(8, 3).cars, ['Veloce Circuit']);
   assert.deepEqual(run(8, 2).cars, []);
@@ -32,7 +32,7 @@ test('existing drivers keep 15 cars, podiums unlock each edition exactly once', 
   for (let i = 3; i < 8; i++) run(i, 1);
   assert.ok(profile.earned.includes('champ'));
   assert.ok(!profile.earned.includes('tour'));
-  for (let i = 10; i < 13; i++) run(i, 1);
+  for (let i = 10; i < 20; i++) run(i, 1);
   assert.ok(profile.earned.includes('tour'));
 });
 
@@ -87,6 +87,6 @@ test('all offline files and GitHub Pages copies match', () => {
   for (const f of ['finish', 'powertrain', 'scenery']) assert.ok(files.includes('./js/' + f + '.js'));
   for (const c of CARS)
     assert.ok(
-      files.includes('./assets/models/vx-' + String(c.modelIndex + 1).padStart(2, '0') + '.glb'),
+      files.includes('./assets/models/vx-' + String(c.modelIndex + 1).padStart(2, '0') + '.vxz'),
     );
 });

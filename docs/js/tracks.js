@@ -1,3 +1,4 @@
+import { conditions } from './conditions.js';
 import { worldTour } from './scenery.js';
 import * as THREE from '../vendor/three.module.js';
 import { TRACKS, getCourse } from './course-data.js';
@@ -16,6 +17,13 @@ const circuitDetails = [
   ['RED CANYON', '#ff744f'],
   ['KONA BAY', '#43efba'],
   ['ARCTIC RIDGE', '#a2cbff'],
+  ['SEA LINK', '#ff9d5c'],
+  ['HITEC CITY', '#ab83ff'],
+  ['KAKATIYA', '#ffac4e'],
+  ['RIVERSIDE', '#84e1ff'],
+  ['SEINE', '#ff9051'],
+  ['CANOPY', '#75e0ac'],
+  ['REYKJANES', '#ff5629'],
 ];
 const TAU = Math.PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -146,45 +154,13 @@ function paintTexture(w, h, paint) {
   return t;
 }
 function facade(index, night, rng) {
-  return paintTexture(128, 256, (c, w, h) => {
-    c.fillStyle = (
-      night ? ['#172a41', '#233341', '#262c40', '#2b3745'] : ['#687783', '#7c7574', '#526b78', '#998273']
-    )[index % 4];
-    c.fillRect(0, 0, w, h);
-    for (let row = 0; row < 18; row++) {
-      c.fillStyle = night ? '#131e2b' : '#596068';
-      c.fillRect(0, row * 15 + 13, w, 2);
-      for (let col = 0; col < 8; col++) {
-        const lit = rng(),
-          x = col * 16 + 2,
-          y = row * 15 + 2;
-        c.fillStyle = night
-          ? lit > 0.79
-            ? '#f4c89d'
-            : lit > 0.55
-              ? '#a0d8e0'
-              : lit > 0.36
-                ? '#6791a6'
-                : lit > 0.15
-                  ? '#334c62'
-                  : '#1b2c42'
-          : lit > 0.74
-            ? '#c5c4ae'
-            : lit > 0.36
-              ? '#8eafbb'
-              : '#57717f';
-        c.fillRect(x, y, 12, 9);
-        c.fillStyle = night ? 'rgba(22,33,47,.55)' : 'rgba(39,60,70,.45)';
-        c.fillRect(x + 6, y, 1, 9);
-        if (lit > 0.55) c.fillRect(x, y + 1, 12, 2);
-      }
-    }
-    c.fillStyle = 'rgba(6,15,27,.22)';
-    for (let k = 0; k < 4; k++) c.fillRect(k * 32, 0, 2, h);
-  });
+  return paintTexture(256, 512, (c, w, h) => highRise(c, w, h, index, night, rng));
 }
 function roadMap(rng) {
-  const t = paintTexture(128, 256, (c, w, h) => {
+  const t = paintTexture(768, 1536, (c, w, h) => {
+    c.scale(6, 6);
+    w /= 6;
+    h /= 6;
     c.fillStyle = '#82888d';
     c.fillRect(0, 0, w, h);
     for (let i = 0; i < 5200; i++) {
@@ -192,13 +168,33 @@ function roadMap(rng) {
       c.fillStyle = 'rgba(' + q + ',' + q + ',' + q + ',' + (0.17 + rng() * 0.43) + ')';
       c.fillRect(rng() * w, rng() * h, 1 + rng() * 2, 1);
     }
-    for (const lane of [15, 28, 53, 67, 94, 109]) {
+    const seedDetail = seed(532);
+    for (let i = 0; i < 88000; i++) {
+      const m = Math.floor(seedDetail() * 184 + 32);
+      c.fillStyle = 'rgba(' + m + ',' + m + ',' + m + ',.48)';
+      c.fillRect(seedDetail() * 128, seedDetail() * 256, 0.21, 0.18);
+    }
+    for (const cx of [2.4, 32.1, 63, 96.2, 125.5]) {
+      c.lineWidth = 0.11;
+      c.strokeStyle = '#11172162';
+      c.beginPath();
+      for (let i = 0; i <= 256; i += 4) c.lineTo(cx + 0.039 * Math.sin(i * 0.2), i);
+      c.stroke();
+    }
+    for (const lane of [12, 21, 42, 52, 75, 85, 106, 116]) {
       const g = c.createLinearGradient(lane - 5, 0, lane + 5, 0);
       g.addColorStop(0, 'rgba(30,33,39,0)');
       g.addColorStop(0.5, 'rgba(24,31,37,.2)');
       g.addColorStop(1, 'rgba(30,33,39,0)');
       c.fillStyle = g;
       c.fillRect(lane - 5, 0, 10, h);
+    }
+    for (const x of [0, 128]) {
+      const shadow = c.createLinearGradient(x, 0, x === 0 ? 16 : 112, 0);
+      shadow.addColorStop(0, '#080912a8');
+      shadow.addColorStop(1, '#090a0e00');
+      c.fillStyle = shadow;
+      c.fillRect(x ? 112 : 0, 0, 16, 256);
     }
     c.strokeStyle = 'rgba(36,44,45,.24)';
     c.lineWidth = 0.6;
@@ -234,62 +230,71 @@ function signTexture(words, bg, fg, vert = false) {
     }
   });
 }
-function envMap(p, night, city, rng) {
-  if (typeof document === 'undefined') return null;
-  const images = [];
-  for (let face = 0; face < 6; face++) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 128;
-    const ctx = c.getContext('2d');
-    if (!ctx) return null;
-    const grad = ctx.createLinearGradient(0, 0, 0, 128);
-    grad.addColorStop(0, face === 3 ? p[5] : p[0]);
-    grad.addColorStop(0.57, face === 2 ? p[0] : p[1]);
-    grad.addColorStop(1, face === 2 ? p[1] : p[5]);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 128);
-    if (face !== 2 && face !== 3 && city)
-      for (let k = 0; k < 20; k++) {
-        const h = 6 + rng() * 36;
-        ctx.fillStyle = night ? '#192c42' : '#627581';
-        ctx.fillRect(k * 7, 82 - h, 7, h);
-        ctx.fillStyle = night ? (k % 3 === 0 ? '#f2b77d' : '#60b9cd') : '#b1cdd3';
-        for (let y = 82 - h + 2; y < 82; y += 5) ctx.fillRect(k * 7 + 2, y, 3, 1);
-      }
-    if (face === 0 || face === 2) {
-      const g = ctx.createRadialGradient(83, 41, 1, 83, 41, 23);
-      g.addColorStop(0, night ? '#d2e4ff' : '#fff4db');
-      g.addColorStop(1, 'rgba(255,239,210,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(60, 18, 46, 46);
-    }
-    images.push(c);
-  }
-  const cube = new THREE.CubeTexture(images);
-  cube.colorSpace = THREE.SRGBColorSpace;
-  cube.needsUpdate = true;
-  return cube;
-}
-export function createTrack(id, scene, quality = 'High', cycle = true) {
+import {
+  broadleaf,
+  horizon,
+  needles,
+  palmLeaf,
+  ripple,
+  glacier,
+  weatherRock,
+  brush,
+} from './outdoors.js';
+import { softBoxes } from './studio.js';
+import { highRise, street, asphalt, skyShader } from './atmosphere.js';
+export function createTrack(id, scene, quality = 'High', cycle = true, weather = true, settings = {}) {
   const tr = getCourse(id);
+  const rawSample = tr.sample;
+  // Close the return leg above the timing gate. The event itself ends at 72 percent.
+  if (settings.descent)
+    tr.sample = (s) => {
+      const a = rawSample(s),
+        u = (((s / tr.length) % 1) + 1) % 1;
+      const h = u <= 0.72 ? 1 - u / 0.72 : (u - 0.72) / 0.28;
+      return { ...a, y: 4 + 72 * h + a.y * 0.14 };
+    };
+  const lean = Array.from({ length: 160 }, (_, i) => {
+    const s = (tr.length * i) / 160;
+    return -Math.sin(rawSample(s + 14).heading - rawSample(s - 14).heading) * 0.062;
+  });
+  tr.bank = (s) => {
+    const u = ((((s / tr.length) % 1) + 1) % 1) * 160,
+      i = Math.floor(u);
+    return (
+      (lean[i % 160] * (1 - u + i) + lean[(i + 1) % 160] * (u - i)) * Math.min(1, u / 9, (160 - u) / 9)
+    );
+  };
+  const climate = conditions(tr, settings);
+  Object.assign(tr, { weather: climate.weather, night: climate.night, climate });
   if (!scene) return tr;
+  if (settings.sky && settings.sky !== 'Circuit') cycle = false;
   const { width, length: L, sample, theme, night, index } = tr,
     h = width / 2,
     p = palettes[TRACKS.findIndex((t) => t.id === tr.art)].slice(),
     rng = seed(7381 + index * 9271);
   if (index >= 8) {
     const skies = [
-      ['#060a28', '#962575', '#332354'],
+      ['#060a28', '#724194', '#17265b'],
       ['#485fa3', '#ffb178', '#dc9368'],
       ['#47add5', '#ffce9f', '#df9462'],
       ['#0b83db', '#91f3ef', '#84d2ee'],
       ['#434f88', '#e6e5ff', '#bad2ed'],
+      ['#166cb1', '#ffd390', '#f09d82'],
+      ['#141333', '#6543ae', '#3c3477'],
+      ['#1976ba', '#ffe1af', '#edc48b'],
+      ['#32456c', '#879aa5', '#72859e'],
+      ['#7e5883', '#ffa675', '#fba380'],
+      ['#2a7da0', '#8dc7b0', '#8cbeb3'],
+      ['#04142b', '#83362a', '#3b2833'],
     ];
     p.splice(0, 3, ...skies[index - 8]);
     p[8] = tr.accent;
   }
+  if (climate.color) p.splice(0, 3, ...climate.color);
+  if (id === 'iceland') p[5] = '#211923';
+  if (id === 'warangal') p[5] = '#824827';
   const city = ['city', 'metro', 'future'].includes(theme),
-    wet = ['city', 'future', 'shore'].includes(theme),
+    wet = climate.wet,
     low = String(quality).toLowerCase() === 'low';
   const root = new THREE.Group();
   root.name = tr.title;
@@ -315,7 +320,7 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     cyl = geo(new THREE.CylinderGeometry(0.5, 0.5, 1, 10)),
     cone = geo(new THREE.ConeGeometry(0.5, 1, 8)),
     pyramid = geo(new THREE.ConeGeometry(0.5, 1, 4)),
-    rockShape = geo(new THREE.IcosahedronGeometry(0.5, 1)),
+    rockShape = geo(theme === 'desert' && !low ? glacier(index) : new THREE.IcosahedronGeometry(0.5, 1)),
     plane = geo(new THREE.PlaneGeometry(1, 1));
   const tmp = new THREE.Object3D(),
     batches = new Map(),
@@ -347,7 +352,7 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     const q = sample(s);
     return {
       x: q.x + Math.cos(q.heading) * lane,
-      y: q.y + lift,
+      y: q.y + lift + tr.bank(s) * Math.max(-width * 0.52, Math.min(width * 0.52, lane)),
       z: q.z - Math.sin(q.heading) * lane,
       heading: q.heading,
     };
@@ -379,14 +384,22 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     }
     return mesh(geo(surface(pos, uv, ix)), m, name);
   }
-  const ground = std(p[5]),
+  const ground = std(
+      theme === 'country'
+        ? '#506934'
+        : theme === 'tropic'
+          ? '#326935'
+          : theme === 'desert'
+            ? '#ac6b3b'
+            : p[5],
+    ),
     verge = std(p[4]),
     rail = std(city ? '#546479' : '#859097', { metalness: 0.5 }),
     dark = std(night ? '#1c2939' : '#404955'),
     metal = std('#788b99', { metalness: 0.65, roughness: 0.38 });
   const white = basic(night ? '#bad3d9' : '#e9e4d4'),
     yellow = basic(night ? '#e2ad61' : '#c4934f'),
-    glow = basic(p[8]),
+    glow = basic(new THREE.Color(p[8]).multiplyScalar(night ? 3.65 : 1)),
     warm = basic('#ffc886'),
     red = basic('#ed713e');
   const [landmark, accent] = circuitDetails[index];
@@ -404,15 +417,35 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
   );
   if (curbTexture) curbTexture.wrapT = THREE.RepeatWrapping;
   const curb = std(curbTexture ? '#dedede' : accent, { map: curbTexture, roughness: 0.65 });
-  const road = std(p[3], {
+  const microsurface = tex(asphalt(seed(1039), low));
+  if (!city) {
+    ground.roughnessMap = microsurface;
+    ground.envMapIntensity = 0.1;
+    ground.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+        #include <color_fragment>
+        float var1=texture2D(roughnessMap,vRoughnessMapUv*vec2(4.,2.)).b;
+        float var2=texture2D(roughnessMap,vRoughnessMapUv*vec2(12.,6.)).r;
+        diffuseColor.rgb*=.29+.74*var1+.41*var2;
+      `,
+      );
+    };
+  }
+  const road = std(id === 'valley' ? '#a9bdca' : wet ? '#777d89' : '#73777c', {
+    bumpMap: low ? null : microsurface,
+    bumpScale: wet ? 0.004 : 0.006,
+    roughnessMap: microsurface,
     map: tex(roadMap(rng)),
-    roughness: wet ? 0.29 : 0.76,
+    roughness: id === 'valley' ? 0.76 : wet ? 0.52 : 1.42,
     metalness: wet ? 0.3 : 0.05,
-    envMapIntensity: wet ? 0.8 : 0.3,
+    envMapIntensity: wet ? 0.19 : 0.022,
   });
+  street(road, wet, night);
   scene.background = new THREE.Color(p[1]);
-  scene.fog = new THREE.FogExp2(p[2], night ? 0.0031 : theme === 'shore' ? 0.0027 : 0.0017);
-  const env = tex(envMap(p, night, city, rng));
+  scene.fog = new THREE.FogExp2(p[2], night ? 0.0047 : theme === 'shore' ? 0.0027 : 0.0017);
+  const env = tex(softBoxes(night));
   if (env) scene.environment = env;
   const sky = mesh(
     geo(new THREE.SphereGeometry(1150, 24, 12)),
@@ -430,8 +463,7 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
         },
         vertexShader:
           'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w;}',
-        fragmentShader:
-          'uniform vec3 top,bottom,sun;uniform float clock,alt,cloud;varying vec3 dir;void main(){vec3 d=normalize(dir);float a=dot(d,normalize(vec3(.55,alt,-.7)));vec3 c=mix(bottom,top,smoothstep(-.02,.58,d.y));if(d.y>.01){vec2 s=d.xz/(d.y+.09)+vec2(clock*.017,0.);float n=sin(s.x*3.+sin(s.y*6.))+sin(s.y*8.+cos(s.x*4.))+sin(s.x*13.+s.y*17.)*.35;c=mix(c,sun,cloud*smoothstep(.45,2.,n)*smoothstep(.01,.27,d.y));}c+=sun*(pow(max(a,0.),100.)*.16+smoothstep(.9994,.99985,a)*.8);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+        fragmentShader: skyShader,
       }),
     ),
     'Sky',
@@ -482,10 +514,16 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     ribbon(start, end, 2, Math.min(a, b), Math.max(a, b), 0.035, curb, 'Painted curb');
   }
   for (const side of [-1, 1]) {
-    const end = side > 0 ? tr.shortcuts[0].start - 9 : L;
-    curbStrip(side, 0, end);
-    if (side > 0) curbStrip(side, tr.shortcuts[0].end + 9, L);
-    const apron = id === 'paradise' && side === 1 ? 2 : margin;
+    if (side < 0) curbStrip(side, 0, L);
+    else {
+      let cursor = 0;
+      for (const shortcut of tr.shortcuts) {
+        curbStrip(side, cursor, shortcut.start - 9);
+        cursor = shortcut.end + 9;
+      }
+      curbStrip(side, cursor, L);
+    }
+    const apron = theme === 'tropic' && side === 1 ? 2 : margin;
     const l = side === 1 ? h : -h - apron,
       r = side === 1 ? h + apron : -h;
     ribbon(0, L, 4, l, r, -0.055, city ? verge : ground, 'Verge');
@@ -510,28 +548,29 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     ribbon(0, L, 4, side * 0.14 - 0.045, side * 0.14 + 0.045, 0.028, yellow, 'Double yellow');
     for (let s = 2; s < L; s += 11) byRoad(box, white, s, side * width * 0.25, 0.04, 0.13, 0.025, 3.65);
   }
-  const branch = tr.shortcuts[0],
-    blend = (f) => Math.min(1, Math.max(0, Math.min(f, 1 - f) * 6));
-  ribbon(
-    branch.start - 9,
-    branch.end + 9,
-    2,
-    h - 0.66,
-    (f) => h - 0.63 + 6 * blend(f),
-    0.026,
-    road,
-    'Bypass',
-  );
-  ribbon(
-    branch.start - 9,
-    branch.end + 9,
-    2,
-    (f) => h - 0.63 + 5.8 * blend(f),
-    (f) => h - 0.5 + 5.8 * blend(f),
-    0.041,
-    yellow,
-    'Bypass edge',
-  );
+  const blend = (f) => Math.min(1, Math.max(0, Math.min(f, 1 - f) * 6));
+  for (const branch of tr.shortcuts) {
+    ribbon(
+      branch.start - 9,
+      branch.end + 9,
+      2,
+      h - 0.66,
+      (f) => h - 0.63 + 6 * blend(f),
+      0.026,
+      road,
+      'Bypass',
+    );
+    ribbon(
+      branch.start - 9,
+      branch.end + 9,
+      2,
+      (f) => h - 0.63 + 5.8 * blend(f),
+      (f) => h - 0.5 + 5.8 * blend(f),
+      0.041,
+      yellow,
+      'Bypass edge',
+    );
+  }
   for (const r of tr.ramps) {
     ribbon(
       r.s - r.length,
@@ -584,7 +623,7 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
   const cap = std(night ? '#273548' : '#697780'),
     brick = std('#c2a890'),
     roof = std(theme === 'snow' ? '#cadde3' : '#a25746'),
-    windows = basic(night ? '#97d1d9' : '#b4cbd2'),
+    windows = basic(night ? '#426279' : '#b4cbd2'),
     shop = std(night ? '#3a515e' : '#839099', { metalness: 0.35, roughness: 0.32 });
   const canopies = [std('#b47053'), std('#487e85'), std('#775875')];
   const signs =
@@ -612,11 +651,91 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
   const signM = (name, bg, fg, vert = false) =>
     basic('#ffffff', { map: tex(signTexture(name, bg, fg, vert)), side: THREE.DoubleSide });
   const signMats = signs.map(([w, b, f], i) => signM(w, b, f, theme === 'city' && i < 3));
+  // Knuckle joints, light strips and metal crash rails at every turn.
+  for (const side of [-1, 1]) {
+    for (let s = 0; s < L; s += 6) {
+      if (side > 0 && tr.shortcuts.some((b) => s > b.start - 14 && s < b.end + 14)) continue;
+      const edge = side * (h + 0.28);
+      byRoad(box, metal, s, edge, 0.39, 0.124, 0.115, 6.15);
+      byRoad(box, dark, s, edge, 0.52, 0.14, 0.91, 0.14);
+      byRoad(box, night ? glow : white, s, edge, 0.947, 0.16, 0.082, 0.32);
+    }
+  }
+  // Inset reflectors, braking boards, district-specific advertising and service lanes.
+  const livery = basic(new THREE.Color(tr.accent).multiplyScalar(night ? 1.64 : 0.84));
+  const brand = signM(
+    ['VELOCE', 'APEX RACING', 'ZENITH', 'STRADA', 'VELOCITY X'][index % 5],
+    '#121621',
+    '#f4f6f9',
+  );
+  const logo = signM('APEX   /   05', '#b00c24', '#ffffff');
+  for (const d of [-1, 1]) {
+    for (let i = 0; i < 15; i++) {
+      const s = 12 + i * 4.8;
+      byRoad(box, i % 4 === 0 ? livery : dark, s, d * (h + 0.44), 0.58, 0.45, 1.15, 4.83);
+      byRoad(box, white, s, d * (h + 0.44), 1.16, 0.45, 0.035, 4.83);
+      if (i % 4 !== 0)
+        byRoad(
+          plane,
+          i % 2 === 0 ? logo : brand,
+          s,
+          d * (h + 0.185),
+          0.62,
+          4.66,
+          0.82,
+          1,
+          (-d * Math.PI) / 2,
+        );
+    }
+    for (let s = 5; s < L; s += 13) {
+      byRoad(box, night ? warm : white, s, d * (h - 0.72), 0.067, 0.105, 0.048, 0.24);
+      if (!low) byRoad(box, metal, s, d * (h - 0.9), 0.04, 0.21, 0.022, 0.45);
+    }
+    for (let i = 0; i < 12; i++) {
+      const s = 47 + i * 11,
+        lane = d * (h + 2.2);
+      byRoad(cyl, metal, s, lane, 3.6, 0.07, 7.2, 0.07);
+      byRoad(plane, i % 2 ? logo : brand, s, lane, 5.58, 1.2, 3.35, 1, Math.PI + d * 0.55);
+      byRoad(box, i % 2 ? red : livery, s, lane, 3.86, 1.2, 0.065, 0.11);
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const s = L * (0.13 + 0.213 * i),
+      turn = Math.sin(sample(s + 26).heading - sample(s - 26).heading);
+    const d = turn < 0 ? 1 : -1;
+    const arrow = signM(d === 1 ? '›  ›  ›' : '‹  ‹  ‹', '#12131a', '#ffc63b');
+    byRoad(box, dark, s, d * (h + 0.92), 1.6, 0.18, 3.2, 0.18);
+    byRoad(plane, arrow, s, d * (h + 0.92), 2.7, 4.1, 1.34, 1, Math.PI + d * 0.72);
+  }
+  if (settings.descent) {
+    for (const d of [-1, 1]) byRoad(box, dark, L * 0.72, d * (h + 1), 4, 0.6, 8, 0.6);
+    byRoad(box, dark, L * 0.72, 0, 7.6, width + 3, 2, 0.7);
+    byRoad(
+      plane,
+      signM('VALLEY   /   FINISH', '#c41028', '#ffffff'),
+      L * 0.72 - 0.43,
+      0,
+      7.6,
+      12,
+      1.9,
+      1,
+      Math.PI,
+    );
+  }
+  const trimCity = basic(new THREE.Color('#ff145b').multiplyScalar(3.35));
   function building(s, lane, w, height, depth, style, details) {
     const side = Math.sign(lane),
       face = lane - side * (w / 2 + 0.15);
     byRoad(box, skins[style % 4], s, lane, height / 2 - 0.12, w, height, depth);
     byRoad(box, cap, s, lane, height - 0.1, w + 0.35, 0.7, depth + 0.25);
+    if (details && !low) {
+      for (let n of [-1, 1]) {
+        byRoad(box, rail, s + n * depth * 0.45, face, height * 0.45, 0.24, height * 0.91, 0.17);
+        byRoad(box, metal, s + n * depth * 0.42, face, height * 0.32, 0.13, height * 0.65, 0.12);
+      }
+      byRoad(box, cap, s, face, 5, 0.6, 0.48, depth);
+      byRoad(box, style % 2 === 0 ? warm : glow, s, face - side * 0.21, 4.65, 0.22, 0.08, depth * 0.93);
+    }
     if (height > 28 && style % 3 !== 1)
       byRoad(box, metal, s + depth * 0.1, lane, height + 1, w * 0.38, 2, depth * 0.46);
     if (theme === 'future') {
@@ -634,6 +753,14 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
       if (style % 3 === 0) byRoad(cyl, metal, s, lane, height + 3, 0.2, 6, 0.2);
     }
     if (!details) return;
+    if (city) {
+      for (const y of [4.5, 4.88, height * 0.77]) {
+        byRoad(box, style % 2 ? trimCity : glow, s, face - side * 0.27, y, 0.13, 0.095, depth * 0.93);
+      }
+      if (style % 2 === 0)
+        for (let j = -3; j <= 3; j++)
+          byRoad(box, cap, s + j * depth * 0.14, face - side * 0.24, 3, 0.39, 6.1, 0.14);
+    }
     byRoad(box, shop, s, face, 2.2, 0.28, 4.2, depth * 0.91);
     for (const j of [-1, 0, 1])
       byRoad(box, windows, s + j * depth * 0.27, face - side * 0.18, 2.25, 0.036, 2.2, depth * 0.22);
@@ -657,11 +784,12 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     if (night)
       byRoad(box, style % 2 ? glow : warm, s, face - side * 1.59, 4.19, 0.12, 0.1, depth * 0.81);
   }
-  if (city || (theme === 'desert' && id !== 'desert')) {
+  if (city || id === 'dubai') {
     const stride = low ? 27 : 22;
     for (const side of [-1, 1])
       for (let s = 10; s < L; s += stride) {
         const f = s / L;
+        if ((id === 'paris' || id === 'london') && s < 159) continue;
         if ((!city && (f < 0.44 || f > 0.78)) || (f > 0.5 && f < 0.57) || (f > 0.805 && f < 0.866))
           continue;
         const w = 10 + 7 * rng(),
@@ -705,14 +833,24 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     trunk = std('#7e6851'),
     snow = std('#e8eff3'),
     rock = std(theme === 'snow' ? '#788a96' : '#828e82');
-  const leafGeo = geo(
-      surface(
-        [0, 0, 0, -0.5, -0.1, 0.48, 0, 0.19, 0.44, 0.5, -0.1, 0.48, 0, -0.35, 1],
-        [],
-        [0, 1, 2, 0, 2, 3, 1, 4, 2, 2, 4, 3],
-      ),
-    ),
-    leaf = std('#448558', { side: THREE.DoubleSide });
+  const clock = { value: 0 };
+  const leafGeo = geo(palmLeaf()),
+    leaf = std('#32643c', { side: THREE.DoubleSide });
+  ripple(leaf, clock, 'leaf');
+  const forest = theme === 'snow' || theme === 'country';
+  const pine = forest
+    ? std('#ffffff', {
+        map: tex(
+          paintTexture(256, 512, (c, w, h) =>
+            id === 'warangal'
+              ? broadleaf(c, w, h, seed(90))
+              : needles(c, w, h, seed(9), theme === 'snow'),
+          ),
+        ),
+        side: THREE.DoubleSide,
+        alphaTest: 0.36,
+      })
+    : null;
   function tree(s, lane, height, palm) {
     const v = Math.floor(rng() * 3),
       { x, y, z } = wp(s, lane);
@@ -725,25 +863,26 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
           x,
           y + height * 0.93,
           z,
-          height * 0.34,
           height * 0.48,
-          height * 0.58,
+          height * 0.52,
+          height * 0.52,
           (j * TAU) / 7 + s,
         );
     } else {
       add(cyl, trunk, x, y + height * 0.22, z, height * 0.068, height * 0.44, height * 0.068);
-      if (theme === 'snow' || theme === 'country') {
-        add(cone, vegetation[v], x, y + height * 0.54, z, height * 0.51, height * 0.82, height * 0.51);
-        add(
-          cone,
-          theme === 'snow' ? snow : vegetation[(v + 1) % 3],
-          x,
-          y + height * 0.79,
-          z,
-          height * 0.35,
-          height * 0.54,
-          height * 0.35,
-        );
+      if (forest) {
+        for (let j = 0; j < (low ? 2 : 3); j++)
+          add(
+            plane,
+            pine,
+            x,
+            y + height * 0.47,
+            z,
+            height * (id === 'warangal' ? 1.14 : 0.64),
+            height,
+            1,
+            s + (j * Math.PI) / (low ? 2 : 3),
+          );
       } else
         add(
           rockShape,
@@ -758,23 +897,36 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     }
   }
   if (!city) {
-    const c =
-        theme === 'snow'
-          ? ['#8298a7', '#9eafbc', '#bdcbd2']
-          : theme === 'desert'
-            ? ['#e0ad74', '#d19965', '#b6845f']
-            : ['#78958a', '#7e9b93', '#8fa9a0'],
-      mountains = c.map((v) => std(v, { flatShading: true }));
-    for (let j = 0; j < 55; j++) {
-      const a = (j * TAU) / 55,
-        r = (index >= 8 ? 620 : 340) + rng() * 220,
-        ht =
-          (theme === 'snow' ? 76 : theme === 'desert' ? 26 : 45) + rng() * (theme === 'snow' ? 150 : 58),
-        w = 100 + rng() * 145,
-        x = 140 + Math.cos(a) * r,
-        z = 30 + Math.sin(a) * r;
-      add(cone, mountains[j % 3], x, ht * 0.45 - 18, z, w, ht, w * (0.7 + rng() * 0.4), a);
-      if (theme === 'snow') add(cone, snow, x, ht * 0.78 - 18, z, w * 0.35, ht * 0.35, w * 0.35, a);
+    const ridge = std('#ffffff', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.98 });
+    if (!low)
+      weatherRock(ridge, microsurface, theme === 'snow' || theme === 'country', theme === 'desert');
+    mesh(geo(horizon(tr, low)), ridge, 'Ridges');
+    if (!low && theme !== 'snow') {
+      const prng = seed(145 + index);
+      const grass = std('#eaefe9', {
+        map: tex(paintTexture(256, 128, (c, w, h) => brush(c, w, h, prng, theme === 'desert'))),
+        alphaTest: 0.4,
+        side: THREE.DoubleSide,
+      });
+      for (const side of [-1, 1])
+        for (let s = 0; s < L; s += 1.25 + prng() * 3.5) {
+          if (
+            side === 1 &&
+            (theme === 'tropic' || tr.shortcuts.some((q) => s > q.start - 12 && s < q.end + 12))
+          )
+            continue;
+          if (theme === 'desert' && prng() < 0.77) continue;
+          const l = side * (h + 1.53 + prng() * 6),
+            height = 0.24 + prng() * 0.66;
+          for (let j = 0; j < 2; j++)
+            byRoad(plane, grass, s, l, 0.43 * height, height * 4, height, 1, s + j * 1.57);
+        }
+    }
+    if (forest) {
+      for (let s = 0; s < L; s += low ? 17 : 8) {
+        tree(s, -h - 12 - rng() * 16, 7 + rng() * (id === 'warangal' ? 5 : 12), false);
+        if (!low) tree(s, h + 11 + rng() * 15, 4 + rng() * 13, false);
+      }
     }
     for (const side of [-1, 1])
       for (let s = 2; s < L; s += low ? 19 : 13) {
@@ -802,10 +954,11 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
       }
     if (theme === 'shore' || theme === 'tropic') {
       const sea = mesh(
-        geo(new THREE.PlaneGeometry(1700, 1700)),
+        geo(new THREE.PlaneGeometry(1700, 1700, low ? 60 : 165, low ? 60 : 165)),
         std(theme === 'tropic' ? '#35a7b0' : '#526e7a', { metalness: 0.44, roughness: 0.3 }),
         'Sea',
       );
+      ripple(sea.material, clock, 'sea');
       sea.rotation.x = -Math.PI / 2;
       sea.position.set(420, -5.4, 28);
       for (let j = 0; j < 90; j++) {
@@ -825,7 +978,7 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
   }
   for (const side of [-1, 1])
     for (let s = 0; s < L; s += 7.8) {
-      if (side === 1 && s > branch.start - 10 && s < branch.end + 10) continue;
+      if (side === 1 && tr.shortcuts.some((b) => s > b.start - 10 && s < b.end + 10)) continue;
       const edge = side * (h + 0.55);
       if (city || theme === 'desert') {
         byRoad(box, rail, s, edge, 0.36, 0.56, 0.72, 7.55);
@@ -850,7 +1003,7 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
   // A circuit-specific landmark sits over the bridge, clear of the racing surface.
   const gate = L * 0.54,
     gateSign = signM(landmark, '#192630', accent),
-    trim = basic(accent);
+    trim = basic(new THREE.Color(accent).multiplyScalar(night ? 3.8 : 1));
   for (const side of [-1, 1]) {
     byRoad(box, dark, gate, side * (h + 2), 4.1, 1, 8.2, 1.15);
     byRoad(box, trim, gate - 0.59, side * (h + 2), 4.7, 0.14, 6.1, 0.09);
@@ -859,7 +1012,7 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
   byRoad(box, trim, gate - 0.63, 0, 8.8, width + 4, 0.12, 0.08);
   byRoad(plane, gateSign, gate - 0.62, 0, 8.03, 7.6, 1.35, 1, Math.PI);
 
-  const finish = signM('VELOCITY  X', '#13202d', '#ffb071'),
+  const finish = signM('VELOCITY  X    /    05', '#15151b', '#ffffff'),
     bypass = signM('BYPASS', '#174341', '#f1e6be');
   for (const side of [-1, 1]) byRoad(box, dark, 0, side * (h + 0.9), 3.65, 0.7, 7.3, 0.75);
   byRoad(box, dark, 0, 0, 7.15, width + 2.5, 1.55, 1);
@@ -870,8 +1023,10 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     for (let k = 0; k < 2; k++)
       if ((j + k) % 2 === 0)
         byRoad(box, white, k * 0.65, -h + ((j + 0.5) * width) / 22, 0.05, width / 22, 0.02, 0.65);
-  byRoad(box, metal, branch.start - 9, h + 1.25, 2.4, 0.23, 4.8, 0.23);
-  byRoad(plane, bypass, branch.start - 9.15, h + 0.5, 4.2, 3.2, 1, 1, Math.PI);
+  for (const branch of tr.shortcuts) {
+    byRoad(box, metal, branch.start - 9, h + 1.25, 2.4, 0.23, 4.8, 0.23);
+    byRoad(plane, bypass, branch.start - 9.15, h + 0.5, 4.2, 3.2, 1, 1, Math.PI);
+  }
   const b0 = L * 0.5,
     b1 = L * 0.57,
     beamMat = std(theme === 'metro' ? '#985e4d' : theme === 'future' ? '#6f638e' : '#647f89', {
@@ -972,6 +1127,16 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     root.add(flyer);
   }
   const hubs = worldTour(tr, {
+    basic,
+    tree,
+    signM,
+    plane,
+    skins,
+    stoneMaterial: (color) => {
+      const m = std(color);
+      return low ? m : weatherRock(m, microsurface, false, true);
+    },
+    headShape: geo(new THREE.IcosahedronGeometry(0.5, 0)),
     byRoad,
     wp,
     add,
@@ -1005,18 +1170,42 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     }
     return rotor;
   });
+  // A single animated instance batch for spectator flags at the start.
+  const flagPoles = [];
+  for (const d of [-1, 1])
+    for (let i = 0; i < 6; i++) {
+      const s = 22 + i * 3.05;
+      const q = wp(s, d * (h + 2.58), 2.7 + (i % 3) * 0.22);
+      const flag = mesh(box, i % 2 ? red : livery, 'Fan flag');
+      flag.scale.set(0.06, 0.52, 0.86);
+      flag.position.set(q.x, q.y, q.z);
+      flag.rotation.y = q.heading;
+      flagPoles.push({ flag, q, i });
+      byRoad(cyl, metal, s, d * (h + 2.58), 2, 0.035, 1.4, 0.035);
+    }
   for (const [g, mats] of batches)
     for (const [m, entries] of mats) {
-      const o = new THREE.InstancedMesh(g, m, entries.length);
-      entries.forEach((v, i) => o.setMatrixAt(i, v));
-      o.computeBoundingSphere();
-      o.receiveShadow = true;
-      o.castShadow = !low && entries.length < 360 && g !== box;
-      root.add(o);
+      // Cull long runs of vegetation, trusses and rock faces by spatial cell.
+      const sets = new Map();
+      const split = entries.length > 125 || entries.length * g.attributes.position.count > 20000;
+      for (const matrix of entries) {
+        const a = matrix.elements,
+          key = split ? Math.floor(a[12] / 125) * 1000 + Math.floor(a[14] / 125) : 0;
+        if (!sets.has(key)) sets.set(key, []);
+        sets.get(key).push(matrix);
+      }
+      for (const group of sets.values()) {
+        const o = new THREE.InstancedMesh(g, m, group.length);
+        group.forEach((v, i) => o.setMatrixAt(i, v));
+        o.computeBoundingSphere();
+        o.receiveShadow = true;
+        o.castShadow = !low && entries.length < 360 && g !== box;
+        root.add(o);
+      }
     }
   batches.clear();
   let rain = null;
-  if (theme === 'city' || theme === 'shore') {
+  if (weather !== false && climate.rain) {
     const n = low ? 85 : 260,
       arr = new Float32Array(n * 6);
     for (let i = 0; i < n; i++) {
@@ -1058,7 +1247,7 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     lastX = x;
     lastZ = z;
     sun.target.position.set(x, 3, z);
-    sun.position.set(x + 65, sun.position.y, z - 75);
+    sun.position.set(x + (tr.sunX ?? 65), sun.position.y, z - 75);
     sun.target.updateMatrixWorld();
     sun.updateMatrixWorld();
     if (streetLights.length) {
@@ -1087,6 +1276,13 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
     }
   };
   const uniforms = sky.material.uniforms;
+  if (climate.color) {
+    scene.fog.color.set(p[2]);
+    if (night) {
+      hemi.intensity = 0.83;
+      sun.intensity = 1;
+    }
+  }
   const start = [uniforms.top.value, uniforms.bottom.value, scene.fog.color, hemi.color, sun.color].map(
     (c) => c.clone(),
   );
@@ -1097,6 +1293,12 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
   ).map((c) => new THREE.Color(c));
   const dusk = new THREE.Color('#ff7a45');
   tr.update = (time, dt = 1 / 60) => {
+    clock.value = time;
+    if (!settings.reduce)
+      for (const { flag, q, i } of flagPoles) {
+        flag.rotation.y = q.heading + 0.45 * Math.sin(time * 5 + i * 1.5);
+        flag.position.y = q.y + 0.17 * Math.sin(time * 3 + i * 2.7);
+      }
     uniforms.clock.value = time;
     for (const rotor of rotors) rotor.rotation.z = time * 0.52;
     if (cycle) {
@@ -1110,14 +1312,37 @@ export function createTrack(id, scene, quality = 'High', cycle = true) {
       uniforms.sun.value.copy(sun.color).lerp(dusk, twilight * 0.6);
       uniforms.alt.value = 0.035 + 0.53 * Math.abs(day - 0.5) * 2;
       uniforms.cloud.value = 0.055 + day * 0.28;
+      tr.darkness = 1 - day;
+      tr.sunX = 65 * Math.cos((time * TAU) / 150);
       sun.position.y = 38 + day * 97;
       sun.intensity = 1.4 + 1.22 * day;
       hemi.intensity = 1.35 + day * 0.58;
-      scene.environmentIntensity = 0.56 + 0.5 * day;
+      scene.environmentIntensity = 0.78 + 0.22 * day;
       for (const l of streetLights) l.intensity = 50 * (1 - day);
-      for (const m of skins) if (m.emissiveMap) m.emissiveIntensity = 0.66 * (1 - day);
+      for (const m of skins) if (m.emissiveMap) m.emissiveIntensity = 1.13 * (1 - day);
+    }
+    const air = climate.sample(time);
+    if (!cycle && climate.color) {
+      sun.intensity = night ? 0.67 : settings.sky === 'Sunset' ? 1.82 : 2.65;
+      hemi.intensity = night ? 0.89 : 1.57;
+      uniforms.alt.value = ['Sunrise', 'Sunset'].includes(settings.sky) ? 0.05 : 0.44;
+    }
+    scene.fog.density = Math.max(0.0039 * (tr.darkness ?? Number(night)), air.density);
+    if (climate.sand) scene.fog.color.set('#d98a4e');
+    if (climate.rain) {
+      uniforms.cloud.value = 0.21 + air.wetness * 0.34;
+      road.roughness = 0.86 - 0.52 * air.wetness;
+      road.metalness = 0.06 + 0.33 * air.wetness;
+      if (!cycle) scene.fog.color.set('#54647d');
+    }
+    if (climate.weather === 'Thunderstorm' && !settings.reduce) {
+      const flash = Math.exp(-55 * ((time % 10.7) - 4) ** 2);
+      sun.intensity = (cycle ? 1.95 : night ? 0.9 : 1.6) + flash * 7;
     }
     if (rain) {
+      const intensity = air.amount * (0.96 + 0.17 * Math.cos(time * 0.33));
+      rain.material.opacity = (night ? 0.27 : 0.38) * intensity;
+
       const a = rain.geometry.attributes.position;
       for (let i = 0; i < a.count; i += 2) {
         let y = a.getY(i) - Math.min(dt, 0.1) * 13;

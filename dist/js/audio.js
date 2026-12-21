@@ -77,7 +77,21 @@ export class RaceAudio {
     this.master = output(c, limiter, this.volumes.master);
     this.fx = output(c, this.master, this.volumes.effects);
     this.music = output(c, this.master, this.volumes.music);
-    this.motor = output(c, this.fx, 0);
+    this.driveBus = output(c, this.fx, this.volumes.engineMix ?? 0.88);
+    this.airBus = output(c, this.fx, this.volumes.ambientMix ?? 0.64);
+    this.rivals = Array.from({ length: 3 }, () => {
+      const pan = c.createStereoPanner();
+      pan.connect(this.driveBus);
+      const level = output(c, pan, 0),
+        motor = tone(c, 'triangle', 70, level);
+      return { pan, level, motor };
+    });
+    this.motor = output(c, this.driveBus, 0);
+    this.echo = output(c, this.driveBus, 0);
+    this.tunnel = c.createDelay(0.4);
+    this.tunnel.delayTime.value = 0.148;
+    this.motor.connect(this.tunnel);
+    this.tunnel.connect(this.echo);
     this.throat = filter(c, 'lowpass', 520, 0.8, this.motor);
     this.pistons = [
       tone(c, 'sawtooth', 48, output(c, this.throat, 0.59)),
@@ -86,7 +100,7 @@ export class RaceAudio {
     ];
     this.pistons[1].detune.value = 4;
     this.pistons[2].detune.value = -3;
-    this.whine = output(c, this.fx, 0);
+    this.whine = output(c, this.driveBus, 0);
     this.turbo = tone(c, 'sine', 370, this.whine);
     const n = Math.floor(c.sampleRate * 1.25);
     this.noise = c.createBuffer(1, n, c.sampleRate);
@@ -99,13 +113,13 @@ export class RaceAudio {
     const bed = c.createBufferSource();
     bed.buffer = this.noise;
     bed.loop = true;
-    this.wind = output(c, this.fx, 0);
+    this.wind = output(c, this.airBus, 0);
     this.windFilter = filter(c, 'bandpass', 740, 0.35, this.wind);
     bed.connect(this.windFilter);
     this.skid = output(c, this.fx, 0);
     this.scrub = filter(c, 'bandpass', 1850, 3, this.skid);
     bed.connect(this.scrub);
-    this.rain = output(c, this.fx, 0);
+    this.rain = output(c, this.airBus, 0);
     bed.connect(filter(c, 'highpass', 3300, 0.3, this.rain));
     this.jet = output(c, this.fx, 0);
     this.jetFilter = filter(c, 'bandpass', 1280, 0.7, this.jet);
@@ -114,17 +128,21 @@ export class RaceAudio {
     this.nextNote = c.currentTime + 0.03;
   }
   setVolumes(values = {}) {
-    for (const key of ['master', 'music', 'effects'])
+    for (const key of ['master', 'engineMix', 'ambientMix', 'music', 'effects'])
       if (Number.isFinite(Number(values[key]))) this.volumes[key] = clamp(Number(values[key]), 0, 1);
     if (!this.master) return;
     const t = this.ctx.currentTime;
     approach(this.master.gain, this.gated ? 0 : this.volumes.master, t);
     approach(this.music.gain, this.volumes.music, t);
+    approach(this.driveBus.gain, this.volumes.engineMix ?? 0.88, t);
+    approach(this.airBus.gain, this.volumes.ambientMix ?? 0.64, t);
     approach(this.fx.gain, this.volumes.effects, t);
   }
   update(
     {
       powertrain,
+      carClass = 'D',
+      tunnel = false,
       speed = 0,
       speedMax = 75,
       throttle = 0,
@@ -140,6 +158,7 @@ export class RaceAudio {
       first = !this.active;
     this.active = Boolean(active);
     if (!active) {
+      this.rivals.forEach((v) => approach(v.level.gain, 0, t));
       for (const channel of [this.motor, this.whine, this.wind, this.skid, this.rain, this.jet])
         approach(channel.gain, 0, t, 0.07);
       this.nextNote = t + 0.04;
@@ -147,6 +166,31 @@ export class RaceAudio {
     }
     const ratio = clamp(Math.abs(speed) / Math.max(speedMax, 1), 0, 1.5),
       gas = clamp(Number(throttle) || 0, 0, 1);
+    const near = (powertrain?.drivers || [])
+      .slice(1)
+      .filter((v) => v.active)
+      .map((v) => ({ v, d: v.s - powertrain.player.s }))
+      .sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
+    this.rivals.forEach(({ pan, level, motor }, i) => {
+      const opposite = near[i];
+      if (!opposite) {
+        approach(level.gain, 0, t);
+        return;
+      }
+      const { v, d } = opposite,
+        offset = v.lane - powertrain.player.lane;
+      approach(pan.pan, clamp(-offset / 7, -1, 1), t);
+      approach(
+        motor.frequency,
+        Math.max(
+          45,
+          72 + v.b.velocity.z * 2.9 + clamp((v.b.velocity.z - speed) * -Math.sign(d), -22, 22),
+        ),
+        t,
+        0.08,
+      );
+      approach(level.gain, Math.max(0, 1 - Math.hypot(d, offset) / 34) * 0.066, t, 0.08);
+    });
     const gear = powertrain?.gear ?? 1;
     if (gear !== this.gear) {
       if (!first && t - this.lastShift > 0.15) this.event('shift');
@@ -154,15 +198,54 @@ export class RaceAudio {
     }
     const rev = (powertrain?.rpm ?? 1100) / 8500;
     this.rpm += (rev - this.rpm) * (1 - Math.exp(-clamp(dt, 0, 0.2) * 11));
-    const hz = 31 + this.rpm * 99 + Math.sin(t * 34) * 1.3;
-    this.pistons.forEach((o, i) => approach(o.frequency, hz * (i + 1), t));
+    const electric = carClass === 'Electric',
+      muscle = carClass === 'Muscle';
+    const voice = powertrain?.stats.voice ?? 0;
+    const tune = 0.92 + ((voice * 11) % 25) * 0.007;
+    const timbre =
+      {
+        Electric: 2.17,
+        Muscle: 0.68,
+        Hypercar: 1.44,
+        D: 0.92,
+        C: 1.05,
+        B: 0.86,
+        A: 1.13,
+        S: 1.22,
+        X: 1.27,
+      }[carClass] || 1;
+    if (!electric && this.lastGas > 0.6 && gas < 0.12 && this.rpm > 0.55) {
+      this.hiss(t, 0.092, 0.085, 780);
+      this.note('triangle', 135, 51, t + 0.029, 0.12, 0.085, this.driveBus);
+    }
+    if (!electric && this.lastGas > 0.6 && gas < 0.12 && this.rpm > 0.55) {
+      this.hiss(t + 0.07, 0.13, 0.046 + voice * 0.001, 2200 + voice * 35);
+      this.note('sawtooth', 91 * tune, 36, t + 0.09, 0.09, 0.042, this.driveBus, 470);
+    }
+    if (powertrain?.mode === 'police' && t >= (this.nextSiren || 0)) {
+      const cycle = 0.65 - 0.047 * powertrain.wanted;
+      this.note('sine', 550, 920, t, cycle, 0.036, this.fx);
+      this.note('sine', 920, 550, t + cycle, cycle, 0.036, this.fx);
+      this.nextSiren = t + 2 * cycle;
+    }
+    this.lastGas = gas;
+    approach(this.echo.gain, tunnel ? 0.54 : 0, t, 0.14);
+    const hz = (31 + this.rpm * 99 + Math.sin(t * 34) * 1.3) * timbre * tune;
+    this.pistons.forEach((o, i) =>
+      approach(o.frequency, hz * (i + 1) * (1 + (i % 2) * 0.003 * (voice % 4)), t),
+    );
     approach(
       this.motor.gain,
-      (t - this.lastShift < 0.09 ? 0.41 : 1) * (0.095 + gas * 0.08 + ratio * 0.065),
+      (electric ? 0.14 : t - this.lastShift < 0.09 ? 0.41 : muscle ? 1.25 : 1) *
+        (0.095 + gas * 0.08 + ratio * 0.065),
       t,
     );
-    approach(this.throat.frequency, 310 + this.rpm * 1750 + gas * 390, t);
-    approach(this.whine.gain, 0.008 + ratio * 0.019 + (boost ? 0.036 : 0), t);
+    approach(this.throat.frequency, 310 + this.rpm * (1450 + voice * 22) + gas * 390, t);
+    approach(
+      this.whine.gain,
+      (electric ? 0.045 : 0.008) + ratio * (electric ? 0.09 : 0.019) + (boost ? 0.036 : 0),
+      t,
+    );
     approach(this.turbo.frequency, 350 + this.rpm * 1750 + (boost ? 310 : 0), t, 0.09);
     approach(this.wind.gain, ratio * 0.18, t, 0.15);
     approach(this.windFilter.frequency, 340 + ratio * 1450, t, 0.1);
@@ -171,6 +254,7 @@ export class RaceAudio {
     approach(this.jet.gain, boost ? 0.24 : 0, t, 0.08);
     approach(this.jetFilter.frequency, 1000 + ratio * 1650, t, 0.08);
     approach(this.rain.gain, /tokyo|coast|rain|storm/i.test(String(theme)) ? 0.049 : 0, t, 0.36);
+    approach(this.music.gain, this.volumes.music * (0.75 + 0.23 * ratio + (boost ? 0.19 : 0)), t, 0.21);
     if (this.volumes.music <= 0) {
       this.nextNote = t + 0.035;
       return;
@@ -258,7 +342,13 @@ export class RaceAudio {
         this.hiss(t, 0.22, 0.69, 1550);
         this.note('triangle', 114, 32, t, 0.28, 0.44);
         break;
+      case 'ignition':
+        this.note('sawtooth', 44, 147, t, 0.55, 0.145, this.fx, 620);
+        this.note('triangle', 52, 208, t, 0.6, 0.3);
+        this.note('sawtooth', 146, 45, t + 0.52, 0.95, 0.16, this.fx, 600);
+        break;
       case 'shift':
+        this.note('triangle', 148, 41, t + 0.026, 0.096, 0.21);
         this.lastShift = t;
         this.hiss(t, 0.083, 0.19, 2700);
         this.note('triangle', 92, 43, t, 0.075, 0.17);
